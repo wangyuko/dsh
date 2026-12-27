@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.engine
 
 import android.content.ComponentName
@@ -194,6 +195,7 @@ class EngineManager @Inject constructor(
             // Plugins' own sessions take the default (the stored levels: the patch must not depend on what this process reported).
             defaultModel = SessionModels.route(SessionModels.default(st), st, st.reasoningCatalog, deepSeekRoute(hasKey))),
         io.github.jackwener.dsh.core.extensions.ExtensionsEngineInputs.patchRows(st.mcpServers, File(context.filesDir, "dsh-home").path) +
+            io.github.jackwener.dsh.core.session.Collaborator.patchRow(st, deepSeekRoute(hasKey)) +
             // 自动生成对话标题 / 标题模型 (#89).
             io.github.jackwener.dsh.core.session.SessionTitles.patchRow(st,
                 io.github.jackwener.dsh.core.session.SessionTitles.pinned(st)?.let { SessionModels.route(it, st, st.reasoningCatalog, deepSeekRoute(hasKey)) }))

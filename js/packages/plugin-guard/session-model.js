@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // Per-conversation model (#53, ENGINE-CONTRACT §2): the app sends each conversation's model route with
 // `android/session/model { sessionId, provider, model, reasoningEffort? }` before each `session/prompt`
 // (patch 10 SDK extension, like `android/session/permission`) and again when the user switches the
@@ -7,7 +8,7 @@
 // the Web host's `session/selectModel` does). It routes the Agent's next model request (the next
 // step, also inside a running turn) and names the model in the system prompt; dsh's
 // `installModelSelection` (installed once per Agent) tells the model about a provider/model switch.
-// Subagents inherit the route from their parent's latest request (dsh-subagent).
+// Children inherit the parent route unless a fresh task has an approved explicit model.
 // `{ sessionId, model: null }` forgets it (the Agent goes back to its creation route, `initialize`'s).
 // A resumed conversation starts on `initialize`'s route again (the SDK server selects it) until the
 // app sends its route. Sessions the app never describes (plugins' background sessions) keep their own.

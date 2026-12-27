@@ -31,6 +31,7 @@ import io.github.jackwener.dsh.core.remote.RemoteEngine
 import io.github.jackwener.dsh.core.remote.RemoteEngines
 import io.github.jackwener.dsh.core.remote.RemoteErrors
 import io.github.jackwener.dsh.core.remote.RemoteException
+import io.github.jackwener.dsh.core.model.ApprovalPolicy
 import io.github.jackwener.dsh.core.model.PermissionPreset
 import io.github.jackwener.dsh.core.model.Risk
 import io.github.jackwener.dsh.core.model.RuleSpec
@@ -1186,26 +1187,31 @@ class SessionStore @Inject constructor(
         val live = flowOf(sessionId).value
         val risk = capabilities.descriptor(tool)?.risk ?: Risk.write
         android.util.Log.i(TAG, "approval $tool (risk $risk) for $sessionId (from ${p.s("sessionId")}), preset ${live.preset.id}")
-        when (live.preset) {
-            PermissionPreset.ReadOnly -> return "rejected"
-            // Full access asks only before messaging other people (SMS, notification replies).
-            PermissionPreset.Full -> if (tool !in OUTWARD_TOOLS) return "allowed-once"
-            // Reading the phone's own data (location, notifications, …) never asks.
-            PermissionPreset.Ask -> if (risk == Risk.sensitive || risk == Risk.read) return "allowed-once"
+        val policy = live.preset.approval(tool, risk, sessionGrants[sessionId]?.contains(tool) == true)
+        val canGrantSession = when (policy) {
+            ApprovalPolicy.Reject -> return "rejected"
+            ApprovalPolicy.Allow -> return "allowed-once"
+            ApprovalPolicy.AskOnce -> false
+            ApprovalPolicy.Ask -> true
         }
-        if (sessionGrants[sessionId]?.contains(tool) == true && risk != Risk.dangerous) return "allowed-once"
         val key = UUID.randomUUID().toString()
         val callId = p.s("callId")
         val args = callArguments(sessionId, p.s("sessionId"), callId)
         val deferred = CompletableDeferred<ApprovalOutcome>()
         approvals[key] = deferred
-        val outcome = awaitCard(sessionId, PendingApproval(key, sessionId, tool, callId, p.s("reason"), args, risk, risk != Risk.dangerous), key, approvals, deferred) {
+        val outcome = awaitCard(sessionId, PendingApproval(key, sessionId, tool, callId, p.s("reason"), args, risk, canGrantSession), key, approvals, deferred) {
             if (!AppVisibility.isForeground) announceWaiting(sessionId, context.getString(R.string.notif_approval_title), context.getString(R.string.notif_approval_text, tool))
         }
         android.util.Log.i(TAG, "approval $tool answered $outcome; preset now ${flowOf(sessionId).value.preset.id}")
+        // A pending card must not override a subsequent switch to read-only.
+        if (flowOf(sessionId).value.preset == PermissionPreset.ReadOnly) return "rejected"
         return when (outcome) {
             ApprovalOutcome.AllowOnce -> "allowed-once"
-            ApprovalOutcome.AllowSession -> { sessionGrants.getOrPut(sessionId) { ConcurrentHashMap.newKeySet() }.add(tool); "allowed-once" }
+            ApprovalOutcome.AllowSession -> {
+                if (!canGrantSession) return "rejected"
+                sessionGrants.getOrPut(sessionId) { ConcurrentHashMap.newKeySet() }.add(tool)
+                "allowed-once"
+            }
             ApprovalOutcome.Reject -> "rejected"
         }
     }
@@ -1481,8 +1487,6 @@ class SessionStore @Inject constructor(
     private companion object {
         const val TAG = "SessionStore"
         const val RESUME_RETRY_MS = 1_000L
-        /** Tools that send messages to other people; the only ones full access still asks about. */
-        val OUTWARD_TOOLS = setOf("sms_send", "notification_reply")
 
         /** Model-facing continuation after an engine crash (the interrupted tool calls were closed by session/resume). */
         const val CONTINUE_AFTER_CRASH = APP_PROMPT_PREFIX + "The agent engine stopped unexpectedly and was restarted, so your previous turn was " +

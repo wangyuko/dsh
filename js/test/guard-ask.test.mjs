@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // plugin-guard: per-plugin / MCP-server "ask before call" (androidExtensions.askBeforeCall)
 // goes through the same approval path as built-in mutating tools.
 //   node --test js/test/guard-ask.test.mjs
@@ -86,7 +87,7 @@ test('termux_run (the user\'s Termux, #68) gets the hardline floor, judged from 
   }
 })
 
-test('read-only refuses a sensitive device read before the conversation-wide auto-allow', async () => {
+test('sensitive reads are refused in read-only and routed to app approval otherwise', async () => {
   process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'guard-readonly-'))
   const agent = { id: 'a1', session: { id: 's1', header: {} } }
   const bridge = { descriptorOf: name => (name === 'location_get' || name === 'clipboard_get' ? { risk: 'sensitive' } : undefined) }
@@ -98,7 +99,7 @@ test('read-only refuses a sensitive device read before the conversation-wide aut
   const ask = async () => ({ kind: 'ask', reason: 'Android system tool "location_get" (risk: sensitive) wants to run' })
   const run = name => pre({ name, arguments: {}, agent, callId: 'c' }, ask)
 
-  // 仅可查看: the sensitive auto-allow must not short-circuit the read-only refusal.
+  // 仅可查看: refuse before forwarding the request to the app.
   permission({ sessionId: 's1', preset: 'read-only' })
   for (const name of ['location_get', 'clipboard_get']) {
     const d = await run(name)
@@ -106,11 +107,39 @@ test('read-only refuses a sensitive device read before the conversation-wide aut
     assert.match(d.reason, /仅可查看/, name)
   }
 
-  // 操作需确认 and 完全访问 keep the documented conversation-wide auto-allow.
+  // Even full access uses the app policy. A missing approval channel never auto-grants.
   for (const preset of ['workspace-write', 'danger-full-access']) {
     permission({ sessionId: 's1', preset })
     for (const name of ['location_get', 'clipboard_get']) {
-      assert.deepEqual(await run(name), { kind: 'allow' }, `${preset} ${name}`)
+      assert.equal((await run(name)).kind, 'ask', `${preset} ${name}`)
     }
   }
+})
+
+test('explicit child routes require a fresh interactive approval, inherited tasks stay available', async () => {
+  const root = { session: { id: 'root', header: {} } }
+  const child = { session: { id: 'child', header: { parentSession: 'root' } } }
+  const auto = { session: { id: 'auto_1_run', header: {} } }
+  const requests = []
+  const { ctx, listeners } = fakeContext({
+    agents: { list: () => [root, child, auto] },
+    subagentModelSelection: { allowedRoutes: () => [{ provider: 'test', model: 'reviewer' }] },
+    approval: { request: async r => { requests.push(r); return 'rejected' } },
+  })
+  apply(ctx)
+  const permission = listeners.get('sdk-extensions/resolve')[0]('android/session/permission')
+  const pre = listeners.get('tools/pre-execute')[0]
+  const route = { provider: 'test', model: 'reviewer', prompt: 'check results' }
+  const run = (agent, args = route) => pre({ name: 'subagent', agent, arguments: args }, async () => ({ kind: 'allow' }))
+  permission({ sessionId: 'root', preset: 'read-only' })
+  assert.equal((await run(root)).kind, 'deny')
+  permission({ sessionId: 'root', preset: 'danger-full-access' })
+  assert.equal((await run(root, { prompt: 'summarize' })).kind, 'allow')
+  assert.equal((await run(root, { ...route, provider: 'another' })).kind, 'deny')
+  assert.equal((await run(root, { ...route, model: 'other' })).kind, 'deny')
+  for (const agent of [child, auto, undefined]) assert.equal((await run(agent)).kind, 'deny')
+  assert.equal(requests.length, 0)
+  assert.equal((await run(root)).kind, 'deny')
+  assert.equal(requests.length, 1)
+  assert.match(requests[0].reason, /test\/reviewer/)
 })

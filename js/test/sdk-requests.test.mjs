@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // SDK server → app requests end to end on a built stage tree (dsh 0.2.2's own `approval/request` and
 // `user-question/ask`, which js patch 08 used to backport): the real engine (profile android, main.mjs)
 // against a scripted fake OpenAI-compatible model, with a fake capability bridge serving a `write`-risk device tool.
@@ -83,6 +84,7 @@ function rpcPeer(readable, writable, onRequest, onNotify) {
 }
 
 const TOOLS = [
+  { name: 'private_note', group: 'apps', risk: 'sensitive', description: 'Read a private note (test tool).' },
   { name: 'device_note', group: 'apps', risk: 'write', needsUnlock: false, description: 'Save a note on the device (test tool).',
     inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } },
 ]
@@ -96,13 +98,17 @@ let main
 let root
 
 before(async () => {
-  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   root = mkdtempSync(join(TMP, 'sdk-requests-'))
   const dshHome = join(root, 'dsh-home'); const home = join(root, 'home'); const tmp = join(root, 'tmp')
   for (const d of [join(dshHome, 'android'), home, tmp]) mkdirSync(d, { recursive: true })
   const base = `http://127.0.0.1:${server.address().port}/v1`
   writeFileSync(join(dshHome, 'android/app-layer.patch.yml'), [
-    `- id: llm-service-lite\n  config: ${JSON.stringify({ providers: { fake: { displayName: 'Fake', interfaceType: 'openai-chat-completions', baseURL: base, apiKeyEnv: 'DSH_ANDROID_KEY_FAKE', includeUsage: true, models: [{ id: 'fake-chat', contextWindow: 131072, defaults: { maxTokens: 8192 } }] } } })}`,
+    `- id: llm-service-lite\n  config: ${JSON.stringify({ providers: { fake: { displayName: 'Fake', interfaceType: 'openai-chat-completions', baseURL: base, apiKeyEnv: 'DSH_ANDROID_KEY_FAKE', includeUsage: true, models: ['fake-chat', 'reviewer'].map(id => ({ id, contextWindow: 131072, defaults: { maxTokens: 8192 } })) } } })}`,
+    '- id: subagent-model-selection-settings\n  config: {"enabled":true,"allowedModels":[{"provider":"fake","model":"reviewer"}]}',
     '- id: tool-web\n  config: {"search":false,"fetch":false,"searchTimeoutMs":60000}',
     '',
   ].join('\n'))
@@ -134,16 +140,17 @@ before(async () => {
 })
 
 after(async () => {
+  if (!main) return
   if (main.child.exitCode === null && main.child.signalCode === null) await Promise.race([main.sdk.request('shutdown', {}).catch(() => {}), sleep(5000)])
   main.child.kill('SIGKILL')
   server.closeAllConnections()
   server.close()
 })
 
-const load = ['load_tools', { names: ['device_note', 'subagent'] }]
+const load = ['load_tools', { names: ['device_note', 'subagent', 'list_subagent_models'] }]
 const note = t => ['device_note', { text: t }]
 const text = (id, t) => ({ sessionId: id, contentBlocks: [{ type: 'text', text: t }] })
-const until = (what, ms = 60_000) => Promise.race([what, sleep(ms).then(() => { throw new Error(`timeout\n${main.stderr.slice(-3000)}`) })])
+const until = (what, ms = 60_000) => Promise.race([what, sleep(ms, undefined, { ref: false }).then(() => { throw new Error(`timeout\n${main.stderr.slice(-3000)}`) })])
 const results = sessionId => notes.filter(n => n.method === 'session.event' && n.params.sessionId === sessionId && n.params.event.type === 'tool/result').map(n => JSON.stringify(n.params.event.data))
 
 async function run(id, prompt) {
@@ -169,6 +176,19 @@ test('a conversation\'s approval names its own session; allowed runs, rejected d
   assert.deepEqual(invokes.filter(i => i.sessionId === sessionId).map(i => i.args.text), ['one'], 'only the allowed call ran')
 })
 
+test('a declined sensitive read never reaches the device bridge', async () => {
+  scripts.set('private', [
+    { tools: [['load_tools', { names: ['private_note'] }]] },
+    { tools: [['private_note', {}]] },
+    { text: 'Declined.' },
+  ])
+  approvalAnswers.push('rejected')
+  const before = approvals.length
+  const sessionId = await run('private', 'Read the private note.')
+  assert.deepEqual(approvals.slice(before).map(a => a.params.toolName), ['private_note'])
+  assert.ok(!invokes.some(i => i.sessionId === sessionId))
+})
+
 test('a subagent never asks: dsh refuses its approvals and questions without reaching the app', async () => {
   const question = { id: 'q1', header: '确认', question: '要记吗？', options: [{ label: '记', description: 'yes' }, { label: '不记', description: 'no' }], multiSelect: false }
   scripts.set('parent', [{ tools: [load] }, { tools: [['subagent', { description: '记笔记', prompt: '[case:child] 记一条笔记：kid。' }]] }, { text: '已交给子代理。' }])
@@ -178,6 +198,10 @@ test('a subagent never asks: dsh refuses its approvals and questions without rea
   const started = notes.find(n => n.method === 'subagent.started' && n.params.parentSessionId === sessionId)
   assert.ok(started, 'subagent.started')
   const child = started.params.childSessionId
+  const systemText = id => JSON.stringify(requests.find(r => r.id === id)?.body.messages.filter(m => m.role === 'system'))
+  assert.match(systemText('parent'), /Coordinating agents/)
+  assert.match(systemText('child'), /Delegated task/)
+  assert.equal(requests.find(r => r.id === 'child')?.body.model, 'fake-chat')
   assert.ok(notes.some(n => n.method === 'subagent.finished' && n.params.childSessionId === child), 'subagent.finished')
   // dsh pins a delegated agent's approval policy to `never`: the call is refused in the engine.
   assert.deepEqual(approvals.slice(approvalsBefore).map(a => a.params), [])
@@ -214,4 +238,27 @@ test('plugin-guard: read-only shell runs, a write outside HOME asks, the hardlin
   assert.equal(res[0].isError, false, JSON.stringify(res[0]))
   assert.equal(res[1].isError, true)
   assert.match(JSON.stringify(res[2].content), /HARDLINE_BLOCKED/)
+})
+
+test('only an approved allowlisted route can receive a fresh review task', async () => {
+  const delegate = (id, model) => ['subagent', { description: 'review', prompt: `[case:${id}] Check the summary.`, provider: 'fake', model }]
+  scripts.set('lead', [
+    { tools: [load] },
+    { tools: [['list_subagent_models', { provider: 'fake' }]] },
+    { tools: [delegate('declined', 'reviewer')] },
+    { tools: [delegate('excluded', 'fake-chat')] },
+    { tools: [delegate('review', 'reviewer')] },
+    { text: 'Done.' },
+  ])
+  scripts.set('review', [{ text: 'Review complete.' }])
+  approvalAnswers.push('rejected', 'allowed-once')
+  const before = approvals.length
+  const sessionId = await run('lead', 'Independent review. Private lead context.')
+  assert.deepEqual(approvals.slice(before).map(a => a.params.toolName), ['subagent', 'subagent'])
+  assert.ok(results(sessionId).some(r => r.includes('fake/reviewer')))
+  assert.ok(results(sessionId).some(r => r.includes('not allowed')))
+  assert.ok(!requests.some(r => ['declined', 'excluded'].includes(r.id)))
+  const reviewer = requests.find(r => r.id === 'review')?.body
+  assert.equal(reviewer?.model, 'reviewer')
+  assert.doesNotMatch(JSON.stringify(reviewer.messages), /Private lead context/)
 })

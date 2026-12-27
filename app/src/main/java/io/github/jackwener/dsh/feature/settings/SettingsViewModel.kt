@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.settings
 
 import android.content.Context
@@ -184,6 +185,7 @@ class SettingsViewModel @Inject constructor(
     fun setVoiceOnAssist(on: Boolean) = viewModelScope.launch { repo.setVoiceOnAssist(on) }
     fun setAutoUpdateCheck(on: Boolean) = viewModelScope.launch { repo.setAutoUpdateCheck(on) }
     fun setAutoTitle(on: Boolean) = viewModelScope.launch { repo.setAutoTitle(on) }
+    fun setCollaborator(provider: String?, model: String?) = viewModelScope.launch { repo.setCollaborator(provider, model) }
     fun setTitleModel(provider: String?, model: String?) = viewModelScope.launch { repo.setTitleModel(provider, model) }
     fun setTitleEffort(effort: String?) = viewModelScope.launch { repo.setTitleEffort(effort) }
     fun setEngineKeepAlive(on: Boolean) = viewModelScope.launch { engine.setKeepAlive(on) }

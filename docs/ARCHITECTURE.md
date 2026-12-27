@@ -98,8 +98,9 @@ App 还能驱动电脑或服务器上安装的 dsh（≥ 0.2.2）：用 SSH（Ap
 风险等级 `read / write / sensitive / dangerous` 定义在 `core/model/Models.kt`。
 
 **审批**分两层：
-- 引擎侧 `plugin-guard`：`read` 和 `sensitive` 在对话里直接执行（无人值守的自动化仍按规则授权）；只读 shell 命令和 `HOME`/`TMPDIR` 内的 `write`/`edit` 不询问（权限模式为“仅可查看”或未知时除外）；hardline 禁止清单（删除受保护目录、刷分区、重启、恢复出厂设置、卸载系统包、`curl|sh` 等）在任何授权下都拒绝。
-- App 侧 `SessionStore.approve`：按会话的权限模式处理。三种模式对应 dsh 的预设：仅可查看（`read-only`，审批类操作一律拒绝）、询问（`workspace-write`，读取类直接执行，其余弹审批卡片，可选“允许一次 / 本会话允许 / 拒绝”；`dangerous` 每次都要确认）、完全访问（`danger-full-access`，**默认**，只有给别人发消息的 `sms_send` / `notification_reply` 还要确认，其余都自动允许）。没有生物识别确认。每次 `session/prompt` 之前把模式通过 `android/session/permission` 发给引擎。
+- 引擎侧 `plugin-guard` 直接放行普通读取和只读 shell 命令。操作需确认和完全权限下，`HOME`、`TMPDIR` 内的 `write`、`edit` 也可直接执行。敏感设备读取走审批，hardline 禁止清单始终生效。
+- App 侧 `SessionStore.approve` 使用 `PermissionPreset.approval`。仅可查看拒绝审批类请求。操作需确认（默认）允许逐次或按会话批准，完全权限自动批准多数请求。后两种模式下，危险设备工具和显式选择协作模型都必须逐次确认。已有权限设置保留。每次 `session/prompt` 前通过 `android/session/permission` 同步。
+- `Collaborator.patchRow` 把用户选择且仍可用的一组服务商和模型写入 `subagent-model-selection-settings`。只有新建独立子任务能指定模型，发起前由 `plugin-guard` 验证名单并请求授权，引擎启动子任务时再次验证。未指定模型或派生会话时沿用父模型。`plugin-mode` 根据角色给出分工、最小化共享、证据核验与结果汇总说明。
 - 预算：会话和每日 token 上限在设置里配置，通过 `budget/update` 下发，由 `plugin-guard` 在每一步之前检查；超限时发 `budget/exceeded`，会话里显示提示。
 
 **执行路径**：工具优先用系统 API 或 Intent，其次是 Shizuku，最后是无障碍。这条规则也写进了 `plugin-guard` 的 system prompt。

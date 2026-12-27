@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.conversation
 
 import android.content.Intent
@@ -107,6 +108,8 @@ fun ApprovalCard(a: PendingApproval, onAnswer: (ApprovalOutcome) -> Unit) {
     val pseudo = Block.Tool("", a.callId ?: "", a.toolName, a.arguments ?: "", parseArgs(a.arguments), ToolState.Running, null, null, null, 0, null)
     val summary = ToolPresentation.summary(context, pseudo)
     AttentionCard(stringResource(R.string.waiting_approval), answered, body = {
+        if (a.toolName == "subagent") Text(stringResource(R.string.collaboration_approval),
+            style = DshType.s14m, color = c.labelPrimary)
         Text(a.reason?.takeIf { it.isNotBlank() } ?: stringResource(R.string.approval_headline, stringResource(info.title)),
             style = DshType.s14m.copy(fontSize = DshType.base16.fontSize * 0.94f, lineHeight = DshType.base16.lineHeight), color = c.labelPrimary)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -10,6 +10,11 @@
 - 新仓库独立维护签名和发布渠道。默认停用应用更新，删除原更新清单，关闭发行构建使用调试签名的回退逻辑。插件市场仍可访问原项目维护的公共插件目录。
 - 重写构建、发布、贡献与安全说明。省略上游内部助手配置、工作日志及原宣传图。新增许可副本与分发检查，不包含本地密钥、构建缓存或 APK。
 
+## 权限与多模型协作
+
+- 新会话默认使用操作需确认。敏感设备读取按权限审批，危险设备操作和显式指定协作模型需单次授权。同步中、英、俄三种语言的设置和审批说明。
+- 增加可选协作模型和精确的模型允许名单，区分主模型与子任务指令。补充权限、模式、模型配置及模拟服务集成测试。
+
 ## 修改过的上游文件
 
 以下文件均已在文件内标注修改。路径相对于仓库根目录。
@@ -19,11 +24,19 @@
 - `SECURITY.md`
 - `app/build.gradle.kts`
 - `app/src/main/AndroidManifest.xml`
+- `app/src/main/java/io/github/jackwener/dsh/core/data/SettingsRepository.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/engine/EngineManager.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/model/Models.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/session/Model.kt`
 - `app/src/main/java/io/github/jackwener/dsh/core/session/Projection.kt`
 - `app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt`
 - `app/src/main/java/io/github/jackwener/dsh/core/update/AppUpdater.kt`
 - `app/src/main/java/io/github/jackwener/dsh/core/update/UpdateManifest.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/conversation/Slots.kt`
 - `app/src/main/java/io/github/jackwener/dsh/feature/quick/ScreenContext.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/settings/ProvidersUi.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsScreen.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/settings/SettingsViewModel.kt`
 - `app/src/main/java/io/github/jackwener/dsh/feature/update/UpdateUi.kt`
 - `app/src/main/res/values-en/strings.xml`
 - `app/src/main/res/values-ru/strings.xml`
@@ -51,9 +64,11 @@
 - `js/packages/plugin-extensions/index.js`
 - `js/packages/plugin-extensions/package.json`
 - `js/packages/plugin-guard/continuation.js`
+- `js/packages/plugin-guard/index.js`
 - `js/packages/plugin-guard/observations.js`
 - `js/packages/plugin-guard/package.json`
 - `js/packages/plugin-guard/session-fork.js`
+- `js/packages/plugin-guard/session-model.js`
 - `js/packages/plugin-guard/session-title.js`
 - `js/packages/plugin-mode/deferred.js`
 - `js/packages/plugin-mode/index.js`
@@ -66,10 +81,14 @@
 - `js/patches/20-plugin-market-fetch-hook.patch`
 - `js/patches/21-sdk-prompt-steer.patch`
 - `js/patches/UPSTREAM.md`
+- `js/scripts/measure-prompt.mjs`
 - `js/test/extensions-unit.test.mjs`
+- `js/test/guard-ask.test.mjs`
 - `js/test/host-ac8-resume.mjs`
 - `js/test/host-e2e.mjs`
 - `js/test/mode.test.mjs`
+- `js/test/prompt.test.mjs`
+- `js/test/sdk-requests.test.mjs`
 - `js/test/session-fork.test.mjs`
 - `js/test/session-title.test.mjs`
 - `js/test/working-directory-engine.test.mjs`

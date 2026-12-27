@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.settings
 
 import android.content.Intent
@@ -86,6 +87,7 @@ import io.github.jackwener.dsh.core.designsystem.Tone
 import io.github.jackwener.dsh.core.engine.EngineState
 import io.github.jackwener.dsh.core.model.PermissionPreset
 import io.github.jackwener.dsh.core.model.ToolGroup
+import io.github.jackwener.dsh.core.designsystem.RiskConfirmDialog
 import io.github.jackwener.dsh.feature.conversation.PresetUi
 import io.github.jackwener.dsh.nav.AppNotesRoute
 import io.github.jackwener.dsh.nav.ModeRoute
@@ -230,10 +232,19 @@ private fun GeneralSection(vm: SettingsViewModel, onAddProvider: (String) -> Uni
             .onFailure { runCatching { context.startActivity(PermissionCatalog.appDetails(context)) } }
         Unit
     }
+    var confirmFull by rememberSaveable { mutableStateOf(false) }
+    if (confirmFull) RiskConfirmDialog(
+        stringResource(R.string.full_confirm_title), stringResource(R.string.full_confirm_body), stringResource(R.string.full_confirm_check),
+        stringResource(R.string.full_confirm_ok), stringResource(R.string.cancel),
+        onConfirm = { confirmFull = false; vm.setDefaultPreset(PermissionPreset.Full) }, onDismiss = { confirmFull = false },
+    )
     Spacer(Modifier.height(8.dp))
     SettingsCard {
         SettingsRow(stringResource(R.string.set_permission), stringResource(R.string.set_permission_desc), divider = false, stacked = true) {
-            Segmented(PermissionPreset.entries.map { stringResource(PresetUi.label(it)) }, s.defaultPreset.ordinal, { vm.setDefaultPreset(PermissionPreset.entries[it]) })
+            Segmented(PermissionPreset.entries.map { stringResource(PresetUi.label(it)) }, s.defaultPreset.ordinal, { index ->
+                val next = PermissionPreset.entries[index]
+                if (next == PermissionPreset.Full && s.defaultPreset != next) confirmFull = true else vm.setDefaultPreset(next)
+            })
         }
         SettingsRow(stringResource(R.string.set_appearance), stacked = true) {
             Segmented(listOf(stringResource(R.string.theme_light), stringResource(R.string.theme_dark), stringResource(R.string.theme_system)),
@@ -343,6 +354,7 @@ private fun ModelSection(vm: SettingsViewModel, onProvider: (String) -> Unit) {
     }
     ProvidersCard(vm, onProvider)
     DefaultModelCard(vm)
+    CollaborationCard(vm)
     TitleCard(vm)
 }
 

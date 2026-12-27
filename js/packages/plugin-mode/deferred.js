@@ -31,7 +31,7 @@ const BUILTIN_GROUPS = Object.freeze({
     test: n => n.startsWith('job_'),
   },
   subagents: {
-    summary: 'delegate work to subagents; start independent ones together in one message',
+    summary: 'delegate scoped work, discover allowed models and collect results',
     test: n => ['subagent', 'subagent_fork', 'list_subagent_models', 'send_message', 'interrupt_agent', 'list_agents', 'wait_agent'].includes(n) || n.startsWith('team_task_'),
   },
   session: {

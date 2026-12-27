@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.settings
 
 import android.content.Intent
@@ -46,6 +47,8 @@ import io.github.jackwener.dsh.core.designsystem.DInput
 import io.github.jackwener.dsh.core.designsystem.DSwitch
 import io.github.jackwener.dsh.core.designsystem.DMenu
 import io.github.jackwener.dsh.core.provider.ReasoningLevel
+import io.github.jackwener.dsh.core.session.Collaborator
+import io.github.jackwener.dsh.core.session.SessionModel
 import io.github.jackwener.dsh.core.session.SessionTitles
 import io.github.jackwener.dsh.core.designsystem.MenuItem
 import io.github.jackwener.dsh.core.designsystem.Dsh
@@ -211,6 +214,46 @@ fun DefaultModelCard(vm: SettingsViewModel) {
     }
 }
 
+@Composable
+private fun ModelPickerRow(vm: SettingsViewModel, title: String, pinned: SessionModel?, select: (String?, String?) -> Unit) {
+    val c = Dsh.colors
+    val s by vm.settings.collectAsStateWithLifecycle()
+    val label = when {
+        pinned == null -> stringResource(R.string.title_model_follow)
+        pinned.isDeepSeek -> DEEPSEEK_MODELS.firstOrNull { it.first == pinned.model }?.second ?: pinned.model
+        else -> "${pinned.model} · ${s.providers.firstOrNull { it.id == pinned.provider }?.name ?: pinned.provider}"
+    }
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SettingsRow(title, label, onClick = { open = true },
+            trailing = { DIcon(R.drawable.dsw_chevrons_up_down_outline, size = 14.dp, tint = c.labelTertiary) })
+        DMenu(open, { open = false }) {
+            MenuItem(stringResource(R.string.title_model_follow), { open = false; select(null, null) }, selected = pinned == null)
+            DEEPSEEK_MODELS.forEach { (id, name) ->
+                MenuItem(name, { open = false; select("", id) }, description = "DeepSeek", selected = pinned?.isDeepSeek == true && pinned.model == id)
+            }
+            s.providers.filter { it.enabled }.forEach { p ->
+                p.models.forEach { m ->
+                    MenuItem(m, { open = false; select(p.id, m) }, description = p.name, selected = pinned?.provider == p.id && pinned.model == m)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CollaborationCard(vm: SettingsViewModel) {
+    val s by vm.settings.collectAsStateWithLifecycle()
+    SettingsGroupTitle(stringResource(R.string.collaboration_group))
+    SettingsCard {
+        ModelPickerRow(vm, stringResource(R.string.collaboration_model), Collaborator.selected(s)) { provider, model ->
+            vm.setCollaborator(provider, model)
+        }
+        Text(stringResource(R.string.collaboration_hint), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            style = DshType.xxs12, color = Dsh.colors.labelTertiary)
+    }
+}
+
 /**
  * 对话标题 (#89): 自动生成对话标题, 标题模型 (跟随对话模型, or one configured model; a light one saves
  * tokens) and its 推理等级. The engine names a conversation once its first reply is done (SessionTitles).
@@ -225,27 +268,7 @@ fun TitleCard(vm: SettingsViewModel) {
             trailing = { DSwitch(s.autoTitle, vm::setAutoTitle) })
         if (s.autoTitle) {
             val pinned = SessionTitles.pinned(s)
-            val label = when {
-                pinned == null -> stringResource(R.string.title_model_follow)
-                pinned.isDeepSeek -> DEEPSEEK_MODELS.firstOrNull { it.first == pinned.model }?.second ?: pinned.model
-                else -> "${pinned.model} · ${s.providers.firstOrNull { it.id == pinned.provider }?.name ?: pinned.provider}"
-            }
-            var open by remember { mutableStateOf(false) }
-            Box {
-                SettingsRow(stringResource(R.string.title_model), label, onClick = { open = true },
-                    trailing = { DIcon(R.drawable.dsw_chevrons_up_down_outline, size = 14.dp, tint = c.labelTertiary) })
-                DMenu(open, { open = false }) {
-                    MenuItem(stringResource(R.string.title_model_follow), { open = false; vm.setTitleModel(null, null) }, selected = pinned == null)
-                    DEEPSEEK_MODELS.forEach { (id, name) ->
-                        MenuItem(name, { open = false; vm.setTitleModel("", id) }, description = "DeepSeek", selected = pinned?.isDeepSeek == true && pinned.model == id)
-                    }
-                    s.providers.filter { it.enabled }.forEach { p ->
-                        p.models.forEach { m ->
-                            MenuItem(m, { open = false; vm.setTitleModel(p.id, m) }, description = p.name, selected = pinned?.provider == p.id && pinned.model == m)
-                        }
-                    }
-                }
-            }
+            ModelPickerRow(vm, stringResource(R.string.title_model), pinned) { provider, model -> vm.setTitleModel(provider, model) }
             // 推理等级: 自动 (the lowest level, off where the model can), 跟随对话 while following, or one level of the configured model.
             val effort = SessionTitles.effort(s)
             val levels = listOf(ReasoningLevel(SessionTitles.LOWEST, "")) + SessionTitles.levels(s)

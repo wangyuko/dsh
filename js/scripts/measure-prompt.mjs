@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // Measures what the first model request of a new conversation costs (issue #36): boots the built
 // engine with a fake capability bridge serving the app's real `capability/list` (dumped by the
 // app's CapabilityListTest with DSH_CAPABILITY_DUMP=<file>), points the official DeepSeek route at
@@ -48,7 +49,7 @@ const groupOf = new Map(caps.map(t => [t.name, t.group]))
 // Built-in session modes, as SessionMode.payload() sends them (app core/model/SessionMode.kt).
 const ALL_GROUPS = ['apps', 'browser', 'clipboard', 'comms', 'files', 'media', 'notifications', 'rules', 'screen', 'system']
 const MODES = [
-  { label: '默认', preset: 'danger-full-access', mode: { id: 'default', name: '默认', skills: true } },
+  { label: '默认', preset: 'workspace-write', mode: { id: 'default', name: '默认', skills: true } },
   { label: '手机操作', preset: 'workspace-write', mode: { id: 'phone', name: '手机操作', prompt: 'Focus on getting things done on this phone with the device tools: settings, apps, notifications, messages, files, media and operating other apps on screen. Prefer doing the task over explaining how to do it, and keep the user informed in one line per step.', deviceGroups: ALL_GROUPS, tools: ['extensions', 'files_read', 'subagent', 'web'], skills: true } },
   { label: '编程', preset: 'workspace-write', mode: { id: 'code', name: '编程', prompt: 'You are a programming assistant. Work in your private home folder with the shell and file tools: write, run and debug code and scripts, and explain briefly. The shell is Android\'s /system/bin/sh with toybox; there is no root and often no compilers or interpreters, so check what exists (e.g. `command -v python3`) before relying on it. Show code in fenced blocks.', deviceGroups: ['clipboard', 'files'], tools: ['extensions', 'files_read', 'files_write', 'shell', 'subagent', 'web'], skills: true } },
   { label: '只聊天', preset: 'read-only', mode: { id: 'chat', name: '只聊天', prompt: 'This is a chat conversation: answer from your own knowledge, and use web search or web fetch when current or external information would help. You cannot act on the phone, read its data or run commands here.', deviceGroups: [], tools: ['web'], skills: false } },

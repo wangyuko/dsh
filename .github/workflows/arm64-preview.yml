@@ -1,0 +1,78 @@
+name: ARM64 preview
+on:
+  push:
+    branches: [fix/safe-model-collaboration]
+    paths: [.github/workflows/arm64-preview.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+      - run: |
+          python3 tools/check-distribution.py
+          node --test js/test/{package-files,link-fallback,mode,prompt,guard-ask,hardline,engine-models,session-model}.test.mjs
+          js/build-engine.sh
+          node --test js/test/sdk-requests.test.mjs
+      - run: |
+          sdkmanager "platforms;android-37.2" "build-tools;37.0.0" "ndk;29.0.14206865"
+          ./gradlew :app:testDebugUnitTest --no-daemon
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-19 llvm-19 lld-19 ninja-build
+          export PATH="/usr/lib/llvm-19/bin:$PATH" WORK="$PWD/toolchains" NDK="$ANDROID_HOME/ndk/29.0.14206865"
+          USE_NDK_CLANG=1 native/build.sh
+          bash tools/stage-android-libs.sh
+          ./gradlew :app:assembleRelease --no-daemon
+      - name: Sign once with an isolated preview certificate
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
+          export PASS="$(openssl rand -hex 32)"
+          key="$RUNNER_TEMP/preview.p12"
+          trap 'rm -f "$key"' EXIT
+          keytool -genkeypair -keystore "$key" -alias preview -storepass:env PASS -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=DSH one-time preview"
+          apk=DSH-0.3.11-arm64.apk
+          apksigner sign --ks "$key" --ks-pass env:PASS --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          apksigner verify --verbose --print-certs "$apk" | tee certificate.txt
+          unzip -tq "$apk"
+          aapt dump badging "$apk" > badging.txt
+          grep "^package: name='app.dsh.harness' versionCode='29' versionName='0.3.11'" badging.txt
+          grep -Fx "native-code: 'arm64-v8a'" badging.txt
+          unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libnode.so
+          sha256sum "$apk" > "$apk.sha256"
+          zip notices.zip LICENSE NOTICE MODIFICATIONS.md THIRD_PARTY.md app/src/main/assets/licenses/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arm64-preview
+          path: |
+            DSH-*.apk
+            DSH-*.sha256
+            certificate.txt
+            notices.zip
+  publish:
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: arm64-preview
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c *.sha256
+          echo 'Android 10+ ARM64 · app.dsh.harness 0.3.11 (29) · 一次性独立预发布签名，后续不同签名无法覆盖安装，请备份数据。未做真机验证。' > notes
+          cat certificate.txt *.sha256 >> notes
+          gh release create "v0.3.11-preview.$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --notes-file notes *.apk *.sha256 notices.zip certificate.txt

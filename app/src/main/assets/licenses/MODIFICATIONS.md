@@ -1,0 +1,90 @@
+# 独立版本的来源与修改
+
+本项目基于 [jackwener/DSH-Android 的 41f35c61812f0c7e3669cdaecae41321d60bbd04](https://github.com/jackwener/DSH-Android/tree/41f35c61812f0c7e3669cdaecae41321d60bbd04)。该版本的根目录包含 [Apache License 2.0](LICENSE)，没有单独的 NOTICE。本项目新增了 [NOTICE](NOTICE) 和[组件许可说明](THIRD_PARTY.md)。上游作者和社区贡献者保留各自权利。
+
+## 首次导入的改动
+
+- 引擎固定为 [DeepSeek Harness 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/commit/a27af8b2726eccfcbdbffc1c79b5100248bb81bc)。同步 npm 依赖、Android 插件、账号回调、模型配置、会话分支、标题和工具调用处理。更新 Android 补丁，在硬链接不可用时支持复制，移除已过时的时区补丁。
+- 原生构建更新到 Node.js 24.22.3。新增原生库整理脚本，复用经校验的 ripgrep，其他原生库来自本地构建。
+- 应用名称改为 DSH Harness，安装包 ID 改为 `app.dsh.harness`。保留 Kotlin 命名空间和 JNI 接口，更新快捷方式、任务标识、屏幕来源过滤和相关测试。早期测试 APK 使用不同的应用 ID，不在本次分发范围内。
+- 新仓库独立维护签名和发布渠道。默认停用应用更新，删除原更新清单，关闭发行构建使用调试签名的回退逻辑。插件市场仍可访问原项目维护的公共插件目录。
+- 重写构建、发布、贡献与安全说明。省略上游内部助手配置、工作日志及原宣传图。新增许可副本与分发检查，不包含本地密钥、构建缓存或 APK。
+
+## 修改过的上游文件
+
+以下文件均已在文件内标注修改。路径相对于仓库根目录。
+
+- `.gitignore`
+- `README.md`
+- `SECURITY.md`
+- `app/build.gradle.kts`
+- `app/src/main/AndroidManifest.xml`
+- `app/src/main/java/io/github/jackwener/dsh/core/session/Projection.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/session/SessionStore.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/update/AppUpdater.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/update/UpdateManifest.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/quick/ScreenContext.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/update/UpdateUi.kt`
+- `app/src/main/res/values-en/strings.xml`
+- `app/src/main/res/values-ru/strings.xml`
+- `app/src/main/res/values/strings.xml`
+- `app/src/main/res/xml/shortcuts.xml`
+- `app/src/test/java/io/github/jackwener/dsh/core/session/ProjectorTest.kt`
+- `app/src/test/java/io/github/jackwener/dsh/core/update/UpdateManifestTest.kt`
+- `app/src/test/java/io/github/jackwener/dsh/feature/quick/ShortcutsXmlTest.kt`
+- `docs/ARCHITECTURE.md`
+- `docs/CONTRIBUTORS.md`
+- `docs/ENGINE-CONTRACT.md`
+- `docs/PLUGINS-CONTRACT.md`
+- `docs/RELEASE.md`
+- `js/README.md`
+- `js/build-engine.sh`
+- `js/engine/package-lock.json`
+- `js/engine/package.json`
+- `js/packages/bundle-android/cordis.patch.yml`
+- `js/packages/bundle-android/package.json`
+- `js/packages/llm-service-lite/package.json`
+- `js/packages/plugin-account/index.js`
+- `js/packages/plugin-account/loopback.js`
+- `js/packages/plugin-account/package.json`
+- `js/packages/plugin-device/package.json`
+- `js/packages/plugin-extensions/index.js`
+- `js/packages/plugin-extensions/package.json`
+- `js/packages/plugin-guard/continuation.js`
+- `js/packages/plugin-guard/observations.js`
+- `js/packages/plugin-guard/package.json`
+- `js/packages/plugin-guard/session-fork.js`
+- `js/packages/plugin-guard/session-title.js`
+- `js/packages/plugin-mode/deferred.js`
+- `js/packages/plugin-mode/index.js`
+- `js/packages/plugin-mode/package.json`
+- `js/patches/04-shell-system-bin-sh.patch`
+- `js/patches/05-hardlink-copy-fallback.patch`
+- `js/patches/07-android-profile-template.patch`
+- `js/patches/13-attachment-dir-sync-android.patch`
+- `js/patches/19-tool-command-owners.patch`
+- `js/patches/20-plugin-market-fetch-hook.patch`
+- `js/patches/21-sdk-prompt-steer.patch`
+- `js/patches/UPSTREAM.md`
+- `js/test/extensions-unit.test.mjs`
+- `js/test/host-ac8-resume.mjs`
+- `js/test/host-e2e.mjs`
+- `js/test/mode.test.mjs`
+- `js/test/session-fork.test.mjs`
+- `js/test/session-title.test.mjs`
+- `js/test/working-directory-engine.test.mjs`
+- `native/README.md`
+- `native/build.sh`
+- `native/patches/node/termux-deps-uv-uv.gyp.patch`
+- `native/prebuilt.sh`
+- `settings.gradle.kts`
+- `tools/make-update-manifest.py`
+
+## 未沿用的文件
+
+- `.agents/skills/lessons/SKILL.md`
+- `AGENTS.md`
+- `LESSONS.md`
+- `docs/screenshots/hero.webp`
+- `js/patches/11-sdk-prompt-time-zone.patch`
+- `update/latest.json`

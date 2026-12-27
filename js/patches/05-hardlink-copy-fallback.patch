@@ -1,0 +1,52 @@
+# Modified by the independent DSH project. See MODIFICATIONS.md.
+--- a/@deepseek-ai/dsh-attachment-local/lib/index.js
++++ b/@deepseek-ai/dsh-attachment-local/lib/index.js
+@@ -4,9 +4,10 @@
+ import { dshCachePath, resolveDshHome } from "@deepseek-ai/dsh-home-paths";
+ import { createHash, randomUUID } from "node:crypto";
+ import { constants, createReadStream } from "node:fs";
+-import { chmod, link, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
++import { chmod, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+ import { brandString } from "@deepseek-ai/dsh-brand";
+ import { createLazyRequire } from "@deepseek-ai/dsh-lazy-require";
++import { link } from "@dsh-android/bundle-android/link.mjs";
+ //#region lib/types/compression-limiter.js
+ /** Instance-owned concurrency bound for native image transformations. */
+ /**
+--- a/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js
++++ b/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js
+@@ -1,7 +1,7 @@
+ import z from "@deepseek-ai/schemastery";
+ import { SessionFormatUnsupportedMigrationError, createSessionFormatCatalogWithChildren, historicalSessionFormatCatalog, sessionFormatCatalog } from "@deepseek-ai/dsh-session-format-catalog";
+ import { readdirSync } from "node:fs";
+-import { link, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, stat, truncate } from "node:fs/promises";
++import { lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, stat, truncate } from "node:fs/promises";
+ import { basename, dirname, isAbsolute, join, parse, resolve, toNamespacedPath } from "node:path";
+ import { performance } from "node:perf_hooks";
+ import { scheduler } from "node:timers/promises";
+@@ -505,6 +505,7 @@
+ 	}
+ };
+ //#endregion
++import { link } from "@dsh-android/bundle-android/link.mjs";
+ //#region lib/types/win32.js
+ /**
+ * Windows durable namespace helpers for the JSONL backend.
+--- a/@deepseek-ai/dsh-fs-local/lib/index.js
++++ b/@deepseek-ai/dsh-fs-local/lib/index.js
+@@ -11,6 +11,7 @@
+ import * as fs from "node:fs/promises";
+ import { homedir } from "node:os";
+ import { fileOperation, fileOperationError, fileOperations } from "@deepseek-ai/dsh-util-file-operations";
++import { link } from "@dsh-android/bundle-android/link.mjs";
+ //#region lib/types/win32.js
+ /**
+ * Windows security-descriptor helpers for atomic local-file replacement. Koffi loads lazily so
+@@ -131,6 +132,7 @@
+ 			hooks: {
+ 				tempDirName: stagingDirectoryName,
+ 				tempName: stagingFileName,
++				linkFile: link,
+ 				copyFileDacl: copyFileDaclWin32,
+ 				replaceFile: replaceFileWin32,
+ 				...hooks

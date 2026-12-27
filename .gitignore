@@ -1,0 +1,30 @@
+# Modified by the independent DSH project. See MODIFICATIONS.md.
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+node_modules/
+/out/
+*.keystore
+*.jks
+.env
+secrets/
+app/schemas/
+/toolchains
+
+# Independent builds and signing material
+*.apk
+*.aab
+*.p12
+*.pfx
+*.pass
+*.pem
+*.key
+*.idsig
+.env.*
+key.properties
+keystore.properties
+local-signing/

@@ -25,6 +25,9 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
         if path.startswith('lib/') and path.endswith('.so'):
             data = apk.read(path)
             assert data[:6] == b'\x7fELF\x02\x01' and struct.unpack_from('<H', data, 18)[0] == 183, path
+            if path == 'lib/arm64-v8a/libnode.so':
+                assert b'v24.24.0\x00' in data, 'Unexpected Node.js runtime'
+                print('Node.js v24.24.0')
             offset = struct.unpack_from('<Q', data, 32)[0]
             size, count = struct.unpack_from('<HH', data, 54)
             segments = [struct.unpack_from('<II6Q', data, offset + i*size) for i in range(count)]

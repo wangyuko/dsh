@@ -9,7 +9,28 @@ concurrency:
   group: verify-arm64-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Install pinned Android NDK and LLVM 19
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
+          sudo apt-get update
+          sudo apt-get install -y clang-19 llvm-19 lld-19 ninja-build
+      - name: Build and verify Node 24.24.0 and Android bindings
+        run: bash tools/preview-native.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-arm64
+          path: toolchains/out/jniLibs/
+          retention-days: 10
+          if-no-files-found: error
   candidate:
+    needs: native
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -22,7 +43,7 @@ jobs:
           java-version: '21'
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           package-manager-cache: false
       - name: Check distribution and production dependencies
         run: |
@@ -38,10 +59,14 @@ jobs:
           node --test --test-concurrency=2 "${suites[@]}"
           E2E_PHASES=A,C,F node js/test/host-e2e.mjs > "$RUNNER_TEMP/e2e.log"
           tail -1 "$RUNNER_TEMP/e2e.log"
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: native-arm64
+          path: toolchains/out/jniLibs
       - name: Prepare verified ARM64 inputs
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "build-tools;36.0.0"
-          bash tools/preview-native.sh
+          (cd toolchains/out/jniLibs && sha256sum -c native.sha256)
       - name: Android tests including local SSH and release assembly
         run: |
           export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"

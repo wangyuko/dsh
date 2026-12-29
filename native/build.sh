@@ -29,8 +29,8 @@ HOST_CC="${HOST_CC:-clang}"
 HOST_CXX="${HOST_CXX:-clang++}"
 TRIPLE="aarch64-linux-android"
 
-NODE_VERSION=24.22.3
-NODE_SHA256=48ca3aa8a9b02133356922ef4fc80200e00598c80a4ef446f7c39a459222593d
+NODE_VERSION=24.24.0
+NODE_SHA256=8ee4652b61182ed3770d20d2d2e3ac9cdab571328ebd3f0289359ae2392fbbdd
 # Addon versions match the dsh install (node_modules of @deepseek-ai/dsh).
 NODE_PTY_VERSION=1.2.0-beta.15
 NAA_PTY_VERSION=7.1.1                 # node-addon-api used by node-pty
@@ -106,7 +106,7 @@ stage_node() {
   log "node v$NODE_VERSION"
   local tarball="$SRC/node-v$NODE_VERSION.tar.xz"
   if [ ! -f "$tarball" ]; then
-    curl -fL -o "$tarball.part" "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION.tar.xz"
+    curl --retry 3 -fL -o "$tarball.part" "https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION.tar.xz"
     mv "$tarball.part" "$tarball"
   fi
   echo "$NODE_SHA256  $tarball" | sha256sum -c -
@@ -193,7 +193,7 @@ npm_fetch() {  # npm_fetch <name> <version> <dest-dir>
   base="${name##*/}"
   tgz="$ADDON_BUILD/dl/$base-$ver.tgz"
   mkdir -p "$ADDON_BUILD/dl" "$dest"
-  [ -f "$tgz" ] || curl -fsSL -o "$tgz" "https://registry.npmjs.org/$name/-/$base-$ver.tgz"
+  [ -f "$tgz" ] || curl --retry 3 -fsSL -o "$tgz" "https://registry.npmjs.org/$name/-/$base-$ver.tgz"
   python3 - "$REPO/js/engine/package-lock.json" "$name" "$ver" "$tgz" <<'PYTHON'
 import base64, hashlib, json, sys
 lock, name, version, archive = sys.argv[1:]

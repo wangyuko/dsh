@@ -12,7 +12,7 @@ DSH Harness 是一款独立维护的 Android 智能助手。它在手机上运�
 | 系统 | Android 10 及以上，ARM64 |
 | 应用 | DSH Harness，应用 ID 为 `app.dsh.harness` |
 | 引擎 | [DeepSeek Harness 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.0-rc.1)，候选版 |
-| 运行时 | Node.js 24.22.3 |
+| 运行时 | Node.js 24.24.0 |
 | 分发 | 首次提交提供源码。安装包须由本项目单独签名，更新清单记录签名证书指纹。 |
 
 ## 使用前
@@ -31,7 +31,7 @@ DSH Harness 是一款独立维护的 Android 智能助手。它在手机上运�
 
 ## 从源码构建
 
-准备 JDK 21、Android SDK 37.2、NDK r29、Node.js 24.22.3、Clang 19 或更高版本、LLVM、Ninja、Python 3 和常规 Unix 构建工具。首次编译 Node 与 V8 较耗时，请保留 `toolchains/` 缓存。执行下列命令前先按[原生构建说明](native/README.md)准备所需工具。
+准备 JDK 21、Android SDK 37.2、NDK r29、Node.js 24.24.0、Clang 19 或更高版本、LLVM、Ninja、Python 3 和常规 Unix 构建工具。首次编译 Node 与 V8 较耗时，请保留 `toolchains/` 缓存。执行下列命令前先按[原生构建说明](native/README.md)准备所需工具。
 
 ```bash
 export WORK="$PWD/toolchains"

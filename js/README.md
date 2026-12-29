@@ -73,7 +73,7 @@ Paths are relative to the repo root; `toolchains/` is gitignored.
 | `TMPDIR_OVERRIDE` | `toolchains/tmp` | exported as `TMPDIR`; `/tmp` is not used |
 
 Gradle packages `engine.zip` and `engine.sha256` from `-Pdsh.engineOut=<dir>` (default `toolchains/out/engine`, the same as `OUT_DIR`).
-Requires Node 24.22.3 (the Android build pin), npm, `patch`, `python3` and access to the npm registry.
+Requires Node 24.24.0 (the Android build pin), npm, `patch`, `python3` and access to the npm registry.
 
 Steps:
 

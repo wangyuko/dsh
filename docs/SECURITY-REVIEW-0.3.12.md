@@ -18,5 +18,7 @@
 
 - npm 生产锁文件的初次检查报告 21 个依赖项报警，包含传递依赖。MCP SDK client、core、server 由 2.2.0 升至 2.3.0。涉及[跨来源请求](https://github.com/advisories/GHSA-6prh-2h8m-c8cw)和[服务端隔离](https://github.com/advisories/GHSA-jm63-cq47-j5jp)。服务端库存在于锁文件中，未据此推定在手机上对外提供服务。
 - 将嵌套 fflate 0.8.2 统一至 0.8.4，将 tar 7.5.24 升至 8.2.3。[fflate 公告](https://github.com/advisories/GHSA-px8p-9vwx-vf98)和 [tar 公告](https://github.com/advisories/GHSA-7c32-79xj-j3jp)涉及归档处理。检查时 npm audit --omit=dev 已为 0。该结果不能覆盖用户以后安装的插件、所有内嵌代码、Gradle 依赖或原生库。
+- 使用 Gradle 的 releaseRuntimeClasspath 核对 239 组公开 Maven 坐标及版本。OSV 命中 [net.i2p.crypto:eddsa 0.3.0](https://github.com/advisories/GHSA-p53j-g8pw-4w5f)，见 app/build.gradle.kts 和 K/core/remote/SshTransport.kt。高优先级残留风险，仅在使用相应 SSH 功能时涉及。公告无已修复版本，替换提供程序需先验证不同 Android 版本和主机的兼容性。本次未替换，建议暂缓在手机上使用 SSH 私钥，使用本地模式。版本命中不等于已确认设备可被攻击。
+- 测试依赖 Robolectric 引入的 [Guava 33.6.0-jre](https://github.com/advisories/GHSA-xxph-c9ww-hj94) 未进入 Release 依赖图。将测试版本更新到 33.7.2-jre。ExtensionsStoreTest 在触发重启前建立订阅并限制等待时间，避免丢失通知后测试挂起。
 - 保持 compileSdk 37.2、minSdk 29、targetSdk 36 和 ARM64。校验 Gradle 9.8.2 官方发行包摘要，复核版本目录和解析依赖。native/build.sh 增加 npm 原生插件源的完整性校验。本次复用本仓库 0.3.11 预览版已签名 APK 的七个运行库，来源、摘要及证书见 tools/preview-native.sh。本次没有重编 Node/V8，也没有对所有传递依赖作独立安全认证。
 - 发布候选运行 JS 测试、引擎入口 A/C/F、本机 SSH 与 Android 单元测试。真实付费模型、第三方账号、厂商 ROM、无障碍服务、通知、ADB 配对及安装与迁移须在设备上另行确认。不要卸载旧版来尝试迁移。

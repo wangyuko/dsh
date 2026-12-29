@@ -155,6 +155,8 @@ dependencies {
     testImplementation(libs.junit)
     // Back-stack tests: the real nav graph on a TestNavHostController (Robolectric for the Android framework bits).
     testImplementation(libs.robolectric)
+    // Override the test runner's transitive Guava (GHSA-xxph-c9ww-hj94).
+    testImplementation("com.google.guava:guava:33.7.2-jre")
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.navigation.testing)
     // Room migration tests on the JVM: the real SQLite engine runs the migration SQL against the exported schemas.

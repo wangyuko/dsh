@@ -64,7 +64,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           keytool -genkeypair -keystore "$key" -alias preview -storepass:env PASS -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=DSH Preview 0.3.12"
           apk=DSH-0.3.12-preview-arm64.apk
-          apksigner sign --ks "$key" --ks-pass env:PASS --v3-signing-enabled true --out "$apk" candidate.apk
+          apksigner sign --ks "$key" --ks-pass env:PASS --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$apk" candidate.apk
           apksigner verify --verbose --print-certs "$apk" | tee certificate.txt
           bash ../tools/check-preview.sh "$apk"
           sha256sum "$apk" > "$apk.sha256"

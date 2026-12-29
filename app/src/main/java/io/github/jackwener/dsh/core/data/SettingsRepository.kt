@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.data
 
 import io.github.jackwener.dsh.core.engine.EngineRuntimeEnv
@@ -77,7 +78,7 @@ data class Settings(
     val theme: ThemeMode = ThemeMode.System,
     val workDetails: WorkDetails = WorkDetails.Standard,
     val busySend: BusySend = BusySend.Queue,
-    val defaultPreset: PermissionPreset = PermissionPreset.Full,
+    val defaultPreset: PermissionPreset = PermissionPreset.Default,
     /** 允许其他 App 调用: whether the exported RUN_TASK entry accepts tasks from other apps. Off by default. */
     val allowExternalApps: Boolean = false,
     /** 唤起助手时直接语音输入: the assistant gesture opens the quick panel already listening. */
@@ -111,6 +112,9 @@ data class Settings(
     val extUpdateBadge: Int = 0,
     /** 自动检查更新: a background check for a new DSH release at most once a day (core/update/AppUpdater). */
     val autoUpdateCheck: Boolean = true,
+    /** One optional route for explicit, individually approved delegations. */
+    val collaboratorProvider: String? = null,
+    val collaboratorModel: String? = null,
     /** 自动生成对话标题 (#89): a model names a conversation after its first reply; off = it keeps dsh's title from its first words. */
     val autoTitle: Boolean = true,
     /** 标题模型 (#89): "" = DeepSeek, else a provider's route id; null = the conversation's own model. */
@@ -187,6 +191,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val mcpServers = stringPreferencesKey("mcp_servers_json")
         val extUpdateBadge = intPreferencesKey("ext_update_badge")
         val autoUpdateCheck = booleanPreferencesKey("auto_update_check")
+        val collaboratorProvider = stringPreferencesKey("collaborator_provider")
+        val collaboratorModel = stringPreferencesKey("collaborator_model")
         val autoTitle = booleanPreferencesKey("auto_title")
         val titleProvider = stringPreferencesKey("title_provider")
         val titleModel = stringPreferencesKey("title_model")
@@ -237,6 +243,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         mcpServers = decodeMcp(this[K.mcpServers]),
         extUpdateBadge = this[K.extUpdateBadge] ?: 0,
         autoUpdateCheck = this[K.autoUpdateCheck] ?: true,
+        collaboratorProvider = this[K.collaboratorProvider],
+        collaboratorModel = this[K.collaboratorModel],
         autoTitle = this[K.autoTitle] ?: true,
         titleProvider = this[K.titleProvider],
         titleModel = this[K.titleModel],
@@ -264,6 +272,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val cur = it[K.providers]?.let { s -> runCatching { json.decodeFromString(providerList, s) }.getOrNull() } ?: emptyList()
         it[K.providers] = json.encodeToString(providerList, cur.filter { c -> c.id != id })
         if (it[K.provider] == id) { it[K.provider] = ""; it[K.model] = Settings.DEFAULT_MODEL }
+        if (it[K.collaboratorProvider] == id) {
+            it.remove(K.collaboratorProvider)
+            it.remove(K.collaboratorModel)
+        }
         // A later provider may get the same route id: it starts from its models' defaults.
         it[K.reasoningChoices] = json.encodeToString(choiceMap, decodeChoices(it[K.reasoningChoices]).filterKeys { k -> !k.startsWith("$id/") })
         // Strip the deleted app provider from the cached engine catalog so it never reappears as a plugin route (#97).
@@ -314,6 +326,16 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setReflectExperience(on: Boolean) = context.store.edit { it[K.reflect] = on }
     suspend fun setVoiceOnAssist(on: Boolean) = context.store.edit { it[K.voiceOnAssist] = on }
     suspend fun setAutoUpdateCheck(on: Boolean) = context.store.edit { it[K.autoUpdateCheck] = on }
+    suspend fun setCollaborator(provider: String?, model: String?) = context.store.edit {
+        if (provider == null || model == null) {
+            it.remove(K.collaboratorProvider)
+            it.remove(K.collaboratorModel)
+        } else {
+            it[K.collaboratorProvider] = provider
+            it[K.collaboratorModel] = model
+        }
+    }
+
     suspend fun setAutoTitle(on: Boolean) = context.store.edit { it[K.autoTitle] = on }
     /** null [model] = follow the conversation's model. Levels differ per model: 推理等级 starts over at the lowest. */
     suspend fun setTitleModel(provider: String?, model: String?) = context.store.edit {

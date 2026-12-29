@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.engine
 
 import android.util.Log
@@ -124,7 +125,7 @@ class JsonRpcPeer(
 
     private fun dispatch(line: String) {
         val msg = runCatching { RpcJson.parseToJsonElement(line).jsonObject }.getOrElse {
-            Log.w(TAG, "$name non-JSON line: ${line.take(200)}"); return
+            Log.w(TAG, "$name discarded non-JSON line"); return
         }
         val id = msg["id"]
         val method = msg["method"]?.jsonPrimitive?.contentOrNull

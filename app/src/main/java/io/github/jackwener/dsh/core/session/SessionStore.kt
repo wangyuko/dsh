@@ -31,6 +31,7 @@ import io.github.jackwener.dsh.core.remote.RemoteEngine
 import io.github.jackwener.dsh.core.remote.RemoteEngines
 import io.github.jackwener.dsh.core.remote.RemoteErrors
 import io.github.jackwener.dsh.core.remote.RemoteException
+import io.github.jackwener.dsh.core.model.ApprovalPolicy
 import io.github.jackwener.dsh.core.model.PermissionPreset
 import io.github.jackwener.dsh.core.model.Risk
 import io.github.jackwener.dsh.core.model.RuleSpec
@@ -396,7 +397,7 @@ class SessionStore @Inject constructor(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            android.util.Log.w(TAG, "command in $sessionId failed: ${e.message}")
+            android.util.Log.w(TAG, "command in $sessionId failed: ${e.javaClass.simpleName}")
             // A handler that threw is already logged by the engine (its command/done); let queued notifications drain before checking.
             if (queried && e is JsonRpcException) delay(60)
             val logged = flowOf(sessionId).value.events.count { it.type == "command/run" } > runsBefore
@@ -464,7 +465,7 @@ class SessionStore @Inject constructor(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            android.util.Log.w(TAG, "steer into $sessionId refused: ${e.message}")
+            android.util.Log.w(TAG, "steer into $sessionId refused: ${e.javaClass.simpleName}")
             val live = flowOf(sessionId).value
             // Already handed back (the run stopped or the engine was lost meanwhile).
             if (live.steers.none { it.id == id }) return
@@ -551,7 +552,7 @@ class SessionStore @Inject constructor(
                 // #57: the engine has this session, but not open in this generation (it was opened in an earlier one
                 // before any of its events reached the app, so it was not resumed above): open it, then prompt again.
                 if (!SessionOpen.alreadyExists(e.message) || sessionId in deletedIds) throw e
-                android.util.Log.w(TAG, "session $sessionId exists in the engine but was not open: resuming it (${e.message})")
+                android.util.Log.w(TAG, "session $sessionId exists in the engine but was not open: resuming it (${e.javaClass.simpleName})")
                 if (!resume(sdk, sessionId)) throw e
                 resumedIn[sessionId] = gen
                 if (model != null) {
@@ -602,7 +603,7 @@ class SessionStore @Inject constructor(
                 return true
             } catch (e: JsonRpcException) {
                 if (e.message?.contains("already open") == true) return true
-                android.util.Log.w(TAG, "session/resume $sessionId failed (attempt ${attempt + 1}): ${e.message}")
+                android.util.Log.w(TAG, "session/resume $sessionId failed (attempt ${attempt + 1}): ${e.javaClass.simpleName}")
                 if (attempt == 0) delay(RESUME_RETRY_MS)
             }
         }
@@ -785,7 +786,7 @@ class SessionStore @Inject constructor(
         }
         if (flowOf(sessionId).value.hostId == null) engine.sdkIfReady()?.let { sdk ->
             runCatching { sdk.request("android/session/title", buildJsonObject { put("sessionId", sessionId); put("title", title) }) }
-                .onFailure { android.util.Log.i(TAG, "android/session/title: ${it.message}") }
+                .onFailure { android.util.Log.i(TAG, "android/session/title: ${it.javaClass.simpleName}") }
         }
     }
 
@@ -805,6 +806,7 @@ class SessionStore @Inject constructor(
         // Preset changes are rare and user-initiated; the stack pins down any other caller.
         android.util.Log.i(TAG, "session $sessionId preset -> ${preset.id}", Throwable("setPreset caller"))
         if (dao.get(sessionId) != null) dao.setPreset(sessionId, preset.id)
+        if (flowOf(sessionId).value.preset != preset) sessionGrants.remove(sessionId)
         mutate(sessionId) { it.copy(preset = preset) }
         // A remote conversation's mode is applied here, in [approve] (#51).
         if (flowOf(sessionId).value.hostId == null) engine.sdkIfReady()?.let { sendPreset(it, sessionId, preset) }
@@ -935,7 +937,7 @@ class SessionStore @Inject constructor(
             })
         } catch (e: JsonRpcException) {
             if (e.message?.contains("unknown DeepSeek Harness SDK runtime method") == true) {
-                android.util.Log.w(TAG, "android/session/model unsupported by this engine: ${e.message}")
+                android.util.Log.w(TAG, "android/session/model unsupported by this engine: ${e.javaClass.simpleName}")
                 return
             }
             val label = settings.current().providers.firstOrNull { it.id == route.provider }?.name?.let { "$it / ${route.model}" } ?: route.model
@@ -952,6 +954,7 @@ class SessionStore @Inject constructor(
         }
         (descendants + sessionId).forEach { id ->
             deletedIds += id
+            sessionGrants.remove(id)
             dao.delete(id); dao.deleteEvents(id); states.remove(id)
             resumedIn.remove(id); logSeqs.forget(id)
         }
@@ -1180,32 +1183,41 @@ class SessionStore @Inject constructor(
         val ruleId = ruleIdOfSession(sessionId)
         if (ruleId != null) {
             // Unattended: never prompt; allow only what the rule's owner approved.
-            val spec = rules.get(ruleId)?.let { RpcJson.decodeFromString(RuleSpec.serializer(), it.specJson) }
+            if (tool in io.github.jackwener.dsh.core.model.RULE_CHANGES) return "rejected"
+            val spec = rules.get(ruleId)?.takeIf { it.enabled }?.let { RpcJson.decodeFromString(RuleSpec.serializer(), it.specJson) }
             return if (spec != null && tool in spec.allowedTools) "allowed-once" else "rejected"
         }
         val live = flowOf(sessionId).value
         val risk = capabilities.descriptor(tool)?.risk ?: Risk.write
         android.util.Log.i(TAG, "approval $tool (risk $risk) for $sessionId (from ${p.s("sessionId")}), preset ${live.preset.id}")
-        when (live.preset) {
-            PermissionPreset.ReadOnly -> return "rejected"
-            // Full access asks only before messaging other people (SMS, notification replies).
-            PermissionPreset.Full -> if (tool !in OUTWARD_TOOLS) return "allowed-once"
-            // Reading the phone's own data (location, notifications, …) never asks.
-            PermissionPreset.Ask -> if (risk == Risk.sensitive || risk == Risk.read) return "allowed-once"
+        val grants = sessionGrants.computeIfAbsent(sessionId) { ConcurrentHashMap.newKeySet() }
+        val policy = live.preset.approval(tool, risk, tool in grants)
+        val canGrantSession = when (policy) {
+            ApprovalPolicy.Reject -> return "rejected"
+            ApprovalPolicy.Allow -> return "allowed-once"
+            ApprovalPolicy.AskOnce -> false
+            ApprovalPolicy.Ask -> true
         }
-        if (sessionGrants[sessionId]?.contains(tool) == true && risk != Risk.dangerous) return "allowed-once"
         val key = UUID.randomUUID().toString()
         val callId = p.s("callId")
         val args = callArguments(sessionId, p.s("sessionId"), callId)
         val deferred = CompletableDeferred<ApprovalOutcome>()
         approvals[key] = deferred
-        val outcome = awaitCard(sessionId, PendingApproval(key, sessionId, tool, callId, p.s("reason"), args, risk, risk != Risk.dangerous), key, approvals, deferred) {
+        val outcome = awaitCard(sessionId, PendingApproval(key, sessionId, tool, callId, p.s("reason"), args, risk, canGrantSession), key, approvals, deferred) {
             if (!AppVisibility.isForeground) announceWaiting(sessionId, context.getString(R.string.notif_approval_title), context.getString(R.string.notif_approval_text, tool))
         }
         android.util.Log.i(TAG, "approval $tool answered $outcome; preset now ${flowOf(sessionId).value.preset.id}")
+        // A mode change (even a round trip) or deletion invalidates the pending grant.
+        if (sessionGrants[sessionId] !== grants || sessionId in deletedIds) return "rejected"
+        // A pending card must not override a subsequent switch to read-only.
+        if (flowOf(sessionId).value.preset == PermissionPreset.ReadOnly) return "rejected"
         return when (outcome) {
             ApprovalOutcome.AllowOnce -> "allowed-once"
-            ApprovalOutcome.AllowSession -> { sessionGrants.getOrPut(sessionId) { ConcurrentHashMap.newKeySet() }.add(tool); "allowed-once" }
+            ApprovalOutcome.AllowSession -> {
+                if (!canGrantSession) return "rejected"
+                grants.add(tool)
+                "allowed-once"
+            }
             ApprovalOutcome.Reject -> "rejected"
         }
     }
@@ -1481,8 +1493,6 @@ class SessionStore @Inject constructor(
     private companion object {
         const val TAG = "SessionStore"
         const val RESUME_RETRY_MS = 1_000L
-        /** Tools that send messages to other people; the only ones full access still asks about. */
-        val OUTWARD_TOOLS = setOf("sms_send", "notification_reply")
 
         /** Model-facing continuation after an engine crash (the interrupted tool calls were closed by session/resume). */
         const val CONTINUE_AFTER_CRASH = APP_PROMPT_PREFIX + "The agent engine stopped unexpectedly and was restarted, so your previous turn was " +

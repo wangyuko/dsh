@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.trigger
 
 import io.github.jackwener.dsh.core.model.Condition
@@ -12,6 +13,15 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class RuleValidationTest {
+    @Test fun ruleChangesNeedAnInteractiveConversation() {
+        for (tool in io.github.jackwener.dsh.core.model.RULE_CHANGES) {
+            val actions = listOf(steps(tool), RuleAction.Agent("review"))
+            for (action in actions) org.junit.Assert.assertThrows(RuleSpecException::class.java) {
+                validateRule(RuleSpec("test", Trigger.Power(true), action = action, allowedTools = listOf(tool)), setOf(tool))
+            }
+        }
+    }
+
     private val tools = setOf("sound_mode", "media_control")
     private fun steps(vararg t: String) = RuleAction.Steps(t.map { Step(it) })
 

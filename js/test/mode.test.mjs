@@ -160,12 +160,12 @@ test('a resumed agent gets the mode when the app sends it; re-sending is idempot
   assert.deepEqual(agent.scope.restrictions[0].deny, ['alarm_set', 'screen_tap'])
   await h.method('android/session/mode')({ sessionId: 'r1', mode: CODE })
   assert.equal(agent.scope.restrictions.length, 1)
-  assert.equal(agent.scope.sections.length, 1)
+  assert.equal(agent.scope.sections.filter(s => s.name === 'android:mode').length, 1)
   await new Promise(r => setImmediate(r))
   assert.equal(h.records.length, 1, 'the same mode is recorded once')
   await h.method('android/session/mode')({ sessionId: 'r1', mode: null })
   assert.equal(agent.scope.restrictions.length, 0)
-  assert.equal(agent.scope.sections.length, 0)
+  assert.deepEqual(agent.scope.sections.map(s => s.name), ['android:collaboration'])
   assert.equal(h.guard({ name: 'screen_tap', agent }), undefined)
 })
 
@@ -175,7 +175,7 @@ test('the default mode restricts nothing and is not recorded in a fresh log', as
   const agent = h.makeAgent('d1')
   h.emit('agent/created', { agent })
   assert.equal(agent.scope.restrictions.length, 0)
-  assert.equal(agent.scope.sections.length, 0)
+  assert.deepEqual(agent.scope.sections.map(s => s.name), ['android:collaboration'])
   await new Promise(r => setImmediate(r))
   assert.equal(h.records.length, 0, 'default is recorded only as a change')
 })
@@ -193,7 +193,7 @@ test('bad requests are rejected', async () => {
 })
 
 test('guidance sections of hidden tools are dropped', () => {
-  const sections = ['harness:identity', 'tool:bash', 'tool:jobs', 'tool:web_fetch', 'tool:subagent', 'tool:subagent:depth', 'android:mode'].map(name => ({ name, text: name }))
+  const sections = ['harness:identity', 'tool:bash', 'tool:jobs', 'tool:web_fetch', 'tool:subagent', 'tool:subagent:depth', 'team:policy', 'android:mode'].map(name => ({ name, text: name }))
   const kept = withoutHiddenToolSections(sections, normalizeMode(CHAT)).map(s => s.name)
   assert.deepEqual(kept, ['harness:identity', 'tool:web_fetch', 'android:mode'])
   assert.equal(withoutHiddenToolSections(sections, normalizeMode({ id: 'default' })), sections)
@@ -328,4 +328,25 @@ test('guidance sections of deferred built-ins are dropped whether loaded or not'
   const sections = ['tool:bash', 'tool:jobs', 'tool:subagent', 'tool:subagent:depth', 'tool:goal', 'android:mode'].map(name => ({ name, text: name }))
   const kept = withoutHiddenToolSections(sections, undefined, undefined, undefined, true).map(s => s.name)
   assert.deepEqual(kept, ['tool:bash', 'tool:goal', 'android:mode'])
+})
+
+test('collaboration guidance is scoped to role and mode and stays stable across tool loading', async () => {
+  const h = harness({ deferTools: true, builtin: [...MORE_BUILTIN, 'list_subagent_models'] })
+  const root = h.makeAgent('lead')
+  const child = h.makeAgent('worker', 'lead')
+  for (const agent of [root, child]) h.emit('agent/created', { agent })
+  const guidance = agent => agent.scope.sections.find(s => s.name === 'android:collaboration')?.text
+  const initial = guidance(root)
+  assert.match(initial, /list_subagent_models/)
+  assert.match(initial, /one writer/)
+  assert.match(initial, /resolve disagreements/)
+  assert.match(guidance(child), /report it/)
+  assert.doesNotMatch(guidance(child), /list_subagent_models/)
+  await h.registered.get(LOADER).execute({ names: ['subagents'] }, { agent: root })
+  assert.equal(guidance(root), initial)
+  await h.method('android/session/mode')({ sessionId: 'lead', mode: CHAT })
+  for (const agent of [root, child]) {
+    assert.equal(guidance(agent), undefined)
+    assert.match(h.guard({ agent, name: 'list_subagent_models' }), /not available/)
+  }
 })

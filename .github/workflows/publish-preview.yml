@@ -1,0 +1,103 @@
+name: Publish verified preview
+on:
+  create:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful candidate run from security/review-0.3.12
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+concurrency: dsh-0312-preview
+jobs:
+  verify:
+    if: >-
+      github.repository == 'wangyuko/dsh' &&
+      ((github.event_name == 'create' && github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/preview-0.3.12-')) ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.source.outputs.run }}
+    steps:
+      - name: Match successful candidate to merged main tree
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_INPUT: ${{ inputs.run_id }}
+          BRANCH: ${{ github.event.ref }}
+        run: |
+          set -euo pipefail
+          run="${RUN_INPUT:-${BRANCH#release/preview-0.3.12-}}"
+          [[ "$run" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          main="$(gh api "$api/commits/main" --jq .sha)"
+          test "$GITHUB_SHA" = "$main"
+          gh api "$api/actions/runs/$run" > run.json
+          jq -e '.conclusion == "success" and .event == "push" and .head_branch == "security/review-0.3.12" and .head_repository.full_name == "wangyuko/dsh" and .path == ".github/workflows/arm64-preview.yml"' run.json
+          head="$(jq -r .head_sha run.json)"
+          gh api "$api/git/commits/$main" > merged.json
+          jq -e --arg h "$head" '.parents | any(.sha == $h)' merged.json
+          test "$(jq -r .tree.sha merged.json)" = "$(gh api "$api/git/commits/$head" --jq .tree.sha)"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: candidate
+          path: dist
+          run-id: ${{ steps.source.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Verify package and sign isolated preview
+        run: |
+          set -euo pipefail
+          cp docs/PREVIEW-0.3.12.md dist/notes.md
+          cd dist
+          sha256sum -c candidate.sha256
+          bash ../tools/check-preview.sh candidate.apk
+          export PATH="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1):$PATH"
+          umask 077
+          export PASS="$(openssl rand -hex 32)"
+          key="$RUNNER_TEMP/preview.p12"
+          trap 'rm -f "$key"' EXIT
+          keytool -genkeypair -keystore "$key" -alias preview -storepass:env PASS -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=DSH Preview 0.3.12"
+          apk=DSH-0.3.12-preview-arm64.apk
+          apksigner sign --ks "$key" --ks-pass env:PASS --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$apk" candidate.apk
+          apksigner verify --verbose --print-certs "$apk" | tee certificate.txt
+          bash ../tools/check-preview.sh "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-preview
+          if-no-files-found: error
+          path: |
+            dist/DSH-*.apk
+            dist/DSH-*.apk.sha256
+            dist/certificate.txt
+            dist/notices.zip
+            dist/notes.md
+  publish:
+    permissions:
+      contents: write
+      actions: read
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: signed-preview
+      - name: Publish only verified main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ needs.verify.outputs.run }}
+        run: |
+          set -euo pipefail
+          sha256sum -c DSH-*.apk.sha256
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          echo >> notes.md
+          echo "[构建与测试](https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID) · [签名与发布](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) · [源码变更](https://github.com/$GITHUB_REPOSITORY/compare/019224cf9ce7f78363959165a8bce6c295bcb5c1...$GITHUB_SHA)" >> notes.md
+          echo >> notes.md
+          cat DSH-*.apk.sha256 >> notes.md
+          gh release create v0.3.12-preview --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "DSH Preview 0.3.12 · ARM64" --notes-file notes.md DSH-*.apk DSH-*.apk.sha256 notices.zip certificate.txt

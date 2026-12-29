@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.engine
 
 import android.content.Context
@@ -19,7 +20,7 @@ object EngineInstaller {
             ZipInputStream(context.assets.open("engine.zip").buffered()).use { zip ->
                 generateSequence { zip.nextEntry }.forEach { e ->
                     val out = File(dir, e.name).canonicalFile
-                    require(out.path.startsWith(dir.canonicalPath)) { "bad entry ${e.name}" }
+                    require(out.path.startsWith(dir.canonicalPath + File.separator)) { "Invalid engine entry" }
                     if (e.isDirectory) out.mkdirs() else {
                         out.parentFile?.mkdirs()
                         out.outputStream().use { zip.copyTo(it) }

@@ -114,9 +114,9 @@
     <string name="preset_read_only">Только чтение</string>
     <string name="preset_ask">Подтверждать операции</string>
     <string name="preset_full">Полный доступ</string>
-    <string name="preset_read_only_desc">Только читает данные, любые изменения телефона отклоняются</string>
-    <string name="preset_ask_desc">Перед каждым изменением телефона спрашивает тебя</string>
-    <string name="preset_full_desc">Всё подтверждается автоматически, кроме отправки сообщений другим людям (по умолчанию)</string>
+    <string name="preset_read_only_desc">Отклоняет запросы на подтверждение, включая чтение личных данных</string>
+    <string name="preset_ask_desc">Запрашивает доступ к личным данным и изменениям (по умолчанию)</string>
+    <string name="preset_full_desc">Большинство действий разрешено. Опасные инструменты и явный выбор модели требуют разового подтверждения.</string>
     <string name="full_confirm_title">Включить полный доступ?</string>
     <string name="full_confirm_body">С полным доступом агент будет меньше спрашивать и сразу нажимать, менять настройки и файлы. Опасные операции — удаление файлов, отправка SMS и подобные — по-прежнему потребуют твоего подтверждения. Включай, только если доверяешь текущей задаче.</string>
     <string name="full_confirm_check">Я понимаю риск и хочу продолжить</string>
@@ -852,7 +852,7 @@
     <string name="mode_tool_web">Интернет</string>
     <string name="mode_tool_web_desc">Поиск в интернете и чтение страниц</string>
     <string name="mode_tool_subagent">Субагент</string>
-    <string name="mode_tool_subagent_desc">Передавать подзадачи субагенту</string>
+    <string name="mode_tool_subagent_desc">Ведущий агент распределяет задачи, проверяет и объединяет результаты</string>
     <string name="mode_skills">Навыки</string>
     <string name="mode_skills_desc">Разрешить модели просматривать и загружать установленные навыки</string>
     <string name="mode_preset">Права по умолчанию</string>
@@ -999,6 +999,10 @@
     <string name="engine_compat_desc">Включите, если движок на этом устройстве постоянно падает (SIGSEGV): JavaScript интерпретируется, а не компилируется в машинный код — стабильнее, но медленнее; сеть и вложенные изображения продолжают работать. Применяется при перезапуске простаивающего движка.</string>
     <string name="engine_compat_auto">Включён автоматически %1$s после повторных сбоев движка; если выключить, автоматически больше не включится.</string>
     <string name="engine_version">Версия движка</string>
+    <string name="collaboration_approval">Передать задачу указанной модели? Провайдер получит задачу и данные, прочитанные агентом. Возможны расходы.</string>
+    <string name="collaboration_group">Совместная работа моделей</string>
+    <string name="collaboration_model">Дополнительная модель</string>
+    <string name="collaboration_hint">По умолчанию используется модель диалога. Для независимой проверки можно выбрать другую модель. Каждый явный выбор требует подтверждения. Провайдер получит подзадачу и результаты инструментов. Возможны дополнительные расходы.</string>
     <string name="title_group">Названия диалогов</string>
     <string name="title_auto">Создавать названия автоматически</string>
     <string name="title_auto_desc">После первого ответа в новом диалоге модель даёт ему короткое название по первому сообщению и началу ответа (на языке диалога). Работает в фоне и не замедляет диалог; при ошибке название не меняется. Переименованный вами диалог не перезаписывается.</string>
@@ -1126,4 +1130,6 @@
     <string name="image_remote">Изображение находится на удалённом компьютере (%1$s), на телефоне его не показать</string>
     <string name="image_saved">Сохранено в %1$s</string>
     <string name="image_save_failed">Не удалось сохранить изображение</string>
+    <string name="shared_extension_review">Другое приложение предлагает импорт расширения. Продолжайте только для доверенного источника. Будет прочитан файл или открыт переданный адрес.</string>
+    <string name="shared_extension_failed">Не удалось прочитать файл. Предел размера 64 МиБ.</string>
 </resources>

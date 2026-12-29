@@ -128,6 +128,22 @@ export function modeSection(mode) {
   return parts.join('\n\n')
 }
 
+/** Stable even while the tools themselves are being loaded on demand. */
+function collaborationSection(names, mode, child) {
+  if (!names.includes('subagent') || excludes(mode, 'subagent')) return ''
+  if (child) return `# Delegated task
+Stay within your assigned scope and return findings, evidence, changes, checks and blockers to the lead. Do not delegate further or ask the user. If approval or user input is needed, stop that action and report it. Never retry a refused action through another tool.`
+  const parts = [
+    '# Coordinating agents',
+    'Handle simple tasks yourself. For independent work, give each agent a self-contained goal, scope, constraints, deliverable and checks. Start independent tasks together. Assign one writer per file or device action. Keep approvals and user questions with the lead.',
+    'Use subagent with minimal context and no secrets.' + (names.includes('subagent_fork') ? ' Use subagent_fork only when sharing prior conversation and tool results is necessary and safe.' : ''),
+  ]
+  if (names.includes('list_subagent_models')) parts.push(
+    'Normally omit provider and model to inherit the current route. For a requested second model, call list_subagent_models first without arguments, then with provider. Use only an authorized provider and model pair on subagent. Explicit selection requires confirmation. If unavailable, disclose the limitation. Never claim a second model reviewed work unless a distinct model returned a result.')
+  parts.push('Continue independent work while agents run. Wait for completion notices without polling. Collect required results before answering. Check evidence, resolve disagreements against the source, review changes and run relevant tests. Report contributions, verification and unresolved risks.')
+  return parts.join('\n')
+}
+
 export function refusalText(toolName, mode) {
   return `"${toolName}" is not available in this conversation's mode (${mode.name}), so the call was not run. ` +
     'Do not retry it or work around it with another tool. Tell the user, and suggest a new conversation in a mode that includes it if they need it.'
@@ -145,6 +161,7 @@ const SECTION_TOOL = { jobs: 'job_list' }
 export function withoutHiddenToolSections(sections, mode, descriptorOf = () => undefined, isExtension = () => false, deferred = false) {
   if (!restricts(mode) && !deferred) return sections
   const kept = sections.filter(section => {
+    if (section?.name === 'team:policy' && excludes(mode, 'subagent')) return false
     const m = /^tool:([^:]+)/.exec(String(section?.name ?? ''))
     if (m === null) return true
     const tool = SECTION_TOOL[m[1]] ?? m[1]
@@ -265,13 +282,15 @@ export function apply(ctx, config = {}) {
       (groups.length > 0 && deferredGroup(n, descriptorOf, isExtension) !== undefined && !loaded.has(n))).sort()
     const section = modeSection(mode)
     const catalog = catalogSection(groups, describe)
-    const key = JSON.stringify([mode?.id, section, catalog, deny])
+    const collaboration = collaborationSection(names, mode, agent.session?.header?.parentSession !== undefined)
+    const key = JSON.stringify([mode?.id, section, catalog, collaboration, deny])
     if (installed.get(agent)?.key === key) return
     uninstall(agent)
     const disposers = []
     try {
       if (deny.length > 0) disposers.push(agent.ctx.tools.restrict({ deny }))
       if (section !== '') disposers.push(agent.ctx.systemPrompt.section({ name: SECTION_NAME, order: SECTION_ORDER, interpolate: false, text: section }))
+      if (collaboration !== '') disposers.push(agent.ctx.systemPrompt.section({ name: 'android:collaboration', order: SECTION_ORDER + 1, interpolate: false, text: collaboration }))
       if (catalog !== '') disposers.push(agent.ctx.systemPrompt.section({ name: CATALOG_SECTION, order: CATALOG_ORDER, interpolate: false, text: catalog }))
     } catch (error) {
       log('warn', `cannot apply mode ${mode?.id} to ${agent.session?.id}: ${error?.message ?? error}`)

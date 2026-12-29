@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.platform.adb
 
 import android.content.Context
@@ -367,7 +368,7 @@ class LocalAdb @Inject constructor(@ApplicationContext private val context: Cont
             }.exceptionOrNull()
             if (err != null) {
                 val e = err as? AdbPairingException ?: AdbPairingException(AdbPairingException.Kind.Other, err.message ?: err.javaClass.simpleName, err)
-                Log.i(TAG, "pairing failed: ${e.kind} ${e.message}")
+                Log.i(TAG, "pairing failed: ${e.kind} ${e.javaClass.simpleName}")
                 fail(e.kind, e.message)
                 return false
             }

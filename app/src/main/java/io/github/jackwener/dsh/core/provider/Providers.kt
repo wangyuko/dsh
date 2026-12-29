@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.provider
 
 import kotlinx.serialization.Serializable
@@ -143,6 +144,17 @@ data class ProviderConfig(
     /** Engine environment variable a secret header's value travels in (`headerEnv` in the patch layer). */
     fun headerEnv(header: String) = headerEnvOf(id, header)
 }
+
+/** Reuse credentials only when the effective HTTP origin is unchanged. */
+fun sameProviderOrigin(saved: String, next: String): Boolean = runCatching {
+    fun origin(raw: String): Triple<String, String, Int> {
+        val uri = URI(raw.trim())
+        val scheme = uri.scheme.lowercase()
+        require(scheme in setOf("http", "https") && uri.rawUserInfo == null && !uri.host.isNullOrBlank())
+        return Triple(scheme, uri.host.lowercase(), if (uri.port >= 0) uri.port else if (scheme == "https") 443 else 80)
+    }
+    origin(saved) == origin(next)
+}.getOrDefault(false)
 
 /** One extra request header. [value] is empty for a [secret] one (the value lives in SecretStore). */
 @Serializable
@@ -491,13 +503,14 @@ fun fetchModels(baseUrl: String, key: String?, headers: Map<String, String> = em
     val url = URL(baseUrl.trim().trimEnd('/') + "/models")
     val c = url.openConnection() as HttpURLConnection
     try {
+        c.instanceFollowRedirects = false
         c.connectTimeout = 10_000; c.readTimeout = 15_000
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         c.setRequestProperty("Accept", "application/json")
         if (!key.isNullOrBlank()) {
             c.setRequestProperty("Authorization", "Bearer $key")
             // Anthropic's listing reads x-api-key (its OpenAI-compatible layer takes the bearer).
-            if (url.host.endsWith("anthropic.com")) { c.setRequestProperty("x-api-key", key); c.setRequestProperty("anthropic-version", "2023-06-01") }
+            if (url.host.equals("anthropic.com", true) || url.host.endsWith(".anthropic.com", true)) { c.setRequestProperty("x-api-key", key); c.setRequestProperty("anthropic-version", "2023-06-01") }
         }
         val code = c.responseCode
         val body = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString().take(4_000_000) }.orEmpty()

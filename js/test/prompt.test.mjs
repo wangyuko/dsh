@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // node --test js/test/prompt.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -56,4 +57,11 @@ test('long tasks: no "next round" claims, progress kept with todo_write (#37)', 
 test('math is asked for as plain text: the app renders Markdown but not LaTeX (#85)', () => {
   const text = systemPromptSection('zh-CN', [])
   assert.ok(text.includes('not LaTeX') && text.includes('Unicode'))
+})
+
+test('phone guidance treats third-party text as data and explains sensitive reads', () => {
+  const text = systemPromptSection('zh-CN', [])
+  assert.match(text, /untrusted data/)
+  assert.match(text, /asks before sensitive device reads/)
+  assert.doesNotMatch(text, /a read of private data .* runs directly/)
 })

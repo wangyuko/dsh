@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.platform
 
 import android.app.Activity
@@ -24,7 +25,7 @@ object Browser {
         if (uri.scheme != "http" && uri.scheme != "https") return false
         val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return try { context.startActivity(intent); true } catch (e: ActivityNotFoundException) {
-            Log.w("Browser", "no browser for $url", e); false
+            Log.w("Browser", "browser unavailable"); false
         }
     }
 
@@ -57,10 +58,10 @@ object Browser {
     fun openSignIn(context: Context, url: String, dark: Boolean, toolbar: Int): Boolean {
         val intent = signInIntent(context, url, dark, toolbar)
         return try { context.startActivity(intent); true } catch (e: ActivityNotFoundException) {
-            Log.w("Browser", "sign-in browser unavailable (${intent.`package`})", e)
+            Log.w("Browser", "sign-in browser unavailable")
             intent.`package` != null && openExternal(context, url)
         } catch (e: SecurityException) {
-            Log.w("Browser", "sign-in browser not allowed", e); openExternal(context, url)
+            Log.w("Browser", "sign-in browser not allowed"); openExternal(context, url)
         }
     }
 }

@@ -50,7 +50,7 @@ DeepSeek Harness (dsh) **0.4.0-rc.1**, installed unmodified from npm and customi
 | `test/session-open-engine.test.mjs` | #57 on a built stage: a session an earlier engine process opened is refused by `session/prompt` with `session "<id>" already exists` (the exact text the app's `SessionOpen` matches); `session/resume` + prompt continues it with its history; `DSH_STAGE_NM` as below |
 | `test/continuation.test.mjs` | plugin-guard `continuation.js` (#37): when a text-only stop is continued (open todos, "will continue" claims), questions, no-progress and cap stops, the outcome record: `node --test js/test/continuation.test.mjs` |
 | `test/long-task.test.mjs` | long tasks end to end on a built stage (real engine, scripted fake OpenAI-compatible model, fake bridge): "next round" text with open todos continues in the same turn (no idle gap), `pending_work` / `needs_user` / `continue_limit` / `budget` outcomes, no goal tools; same `DSH_STAGE_NM` (`DSH_NATIVE_DIR` defaults to its `../../host-native`), ~1 min |
-| `test/sdk-requests.test.mjs` | SDK server → app requests on a built stage (dsh's own `approval/request` / `user-question/ask`; real engine, scripted fake model, fake bridge): a conversation's approval names its session, allowed runs and rejected does not; a subagent never reaches the app (dsh pins its approval policy to `never` and refuses its questions); a question's answer reaches the model; plugin-guard on dsh's native tool executor (read-only shell runs, a write outside HOME asks, the hardline blocks without asking); same `DSH_STAGE_NM` |
+| `test/sdk-requests.test.mjs` | SDK server → app requests on a built stage (dsh's own `approval/request` / `user-question/ask`; real engine, scripted fake model, fake bridge): a conversation's approval names its session, a rejected sensitive read never reaches the bridge, only an approved allowlisted model receives a fresh review task; a subagent never reaches the app (dsh pins its approval policy to `never` and refuses its questions); a question's answer reaches the model; plugin-guard on dsh's native tool executor (read-only shell runs, a write outside HOME asks, the hardline blocks without asking); same `DSH_STAGE_NM` |
 | `test/plugin-commands.test.mjs` | plugin "/" commands on a built stage (#100, patch 25, `android/ext/commands`): a plugin from a fake registry registers commands; the list names them with their plugin and is announced after boot (`android.ext.commands`); a `session/query` line runs the command (`command/run` / `command/done`, the handler's result, no turn); an error result stays a command; an unknown `/word` is a prompt; same `DSH_STAGE_NM` |
 | `test/panel.test.mjs` | plugin panels (#103, `panel.js`) on fake plugin contexts: registration bound to the calling plugin (id prefix, validation, removal when the plugin stops), actions reach only the page that offered the node, pushes only for open pages and coalesced to 4 frames/s, tree limits (512 nodes, depth 16, 8192-character texts, enums, write-only secrets, images, unknown types), render / action errors and timeouts as error frames / `{error}`, the 16 actions/s limit: `node --test js/test/panel.test.mjs` |
 | `test/panel-engine.test.mjs` | #103 on a built stage: a plugin from a fake registry declares pages through the real `androidPanel` service inside `ctx.inject`; list (bundle prefix), open, actions re-render, a plugin refresh is pushed, a page link resolves, a throwing render / action, a live reload removes and re-registers the pages (the open one told `gone`), a disabled plugin has none; same `DSH_STAGE_NM` |
@@ -73,7 +73,7 @@ Paths are relative to the repo root; `toolchains/` is gitignored.
 | `TMPDIR_OVERRIDE` | `toolchains/tmp` | exported as `TMPDIR`; `/tmp` is not used |
 
 Gradle packages `engine.zip` and `engine.sha256` from `-Pdsh.engineOut=<dir>` (default `toolchains/out/engine`, the same as `OUT_DIR`).
-Requires Node 24.22.3 (the Android build pin), npm, `patch`, `python3` and access to the npm registry.
+Requires Node 24.24.0 (the Android build pin), npm, `patch`, `python3` and access to the npm registry.
 
 Steps:
 
@@ -181,7 +181,7 @@ profile pnpm settings, overlay migration. Methods, files and error codes: `docs/
   are not resolved.
 - **Approvals**: `askTools` (`bash`, `write`, `edit`) ask, except read-only shell commands (`ls`, `cat`, `grep`,
   `getprop`, `dumpsys`, `settings get`, `pm list`, … without output redirects) and `write`/`edit` inside
-  `HOME`/`TMPDIR` unless the mode is read-only or unknown. A `sensitive` device tool runs without asking, except in read-only mode. The
+  `HOME`/`TMPDIR` unless the mode is read-only or unknown. A `sensitive` device tool goes through approval and is refused in read-only mode. The
   conversation's mode arrives via `android/session/permission` (patch 10 listener). Unattended (`auto_…`) sessions get a
   runtime note and automatic "nobody is available" answers to `user-question/ask`.
 - **Budgets**: limits from `budget/update`. Usage is metered from `assistant/message` / `assistant/attempt` usage,

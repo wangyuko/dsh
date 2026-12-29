@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.trigger
 
 import io.github.jackwener.dsh.core.model.Condition
@@ -83,6 +84,8 @@ fun validateRule(spec: RuleSpec, knownTools: Set<String>, now: Long = System.cur
             allowed = allowed + a.steps.map { it.tool }
         }
     }
+    if (allowed.any { it in io.github.jackwener.dsh.core.model.RULE_CHANGES })
+        p += "Automation changes require an interactive confirmation"
     // allowedTools may also name engine built-ins (web_search, read, …), so unknown names are not an error.
     if (p.isNotEmpty()) throw RuleSpecException(p)
     return spec.copy(trigger = trigger, conditions = conditions, allowedTools = allowed.distinct())

@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.trigger
 
 import android.Manifest
@@ -235,9 +236,9 @@ class TriggerHub @Inject constructor(
     private suspend fun run(e: RuleEntity, s: RuleSpec, events: List<DeviceEvent>) {
         val now = System.currentTimeMillis()
         if (s.dailyLimit > 0 && rules.runsSince(e.id, now - 86_400_000L) >= s.dailyLimit) return
-        rules.get(e.id)?.let { rules.upsert(it.copy(lastFiredAt = now)) }
+        if (rules.markFired(e.id, e.specJson, now) != 1) return
         val sessionId = "$AUTO_SESSION_PREFIX${e.id}_${UUID.randomUUID()}"
-        Log.i(TAG, "rule ${e.id} '${s.name}' fired by $events")
+        Log.i(TAG, "automation started, events=${events.size}")
         val outcome = try {
             when (val a = s.action) {
                 is RuleAction.Steps -> {

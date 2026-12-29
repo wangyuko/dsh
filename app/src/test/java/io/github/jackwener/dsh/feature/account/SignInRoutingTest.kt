@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.account
 
 import android.app.Application
@@ -49,6 +50,8 @@ class SignInRoutingTest {
         assertEquals(WebNav.Drop, route("intent://com.example/a#Intent;scheme=content;end"))
         assertTrue(SignInRouting.isCallback(Uri.parse("dsh-android://account/login?result=ok")))
         assertFalse(SignInRouting.isCallback(Uri.parse("https://account/login")))
+        assertFalse(SignInRouting.isCallback(Uri.parse("dsh-android://account/other")))
+        assertFalse(SignInRouting.isCallback(Uri.parse("dsh-android://account:443/login")))
         assertFalse(SignInRouting.isCallback(null))
     }
 

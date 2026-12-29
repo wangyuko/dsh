@@ -117,9 +117,9 @@
     <string name="preset_read_only">Read only</string>
     <string name="preset_ask">Ask to act</string>
     <string name="preset_full">Full access</string>
-    <string name="preset_read_only_desc">Reads only; every action that changes the phone is refused</string>
-    <string name="preset_ask_desc">Asks before each action that changes the phone</string>
-    <string name="preset_full_desc">Approves everything; asks only before messaging other people (default)</string>
+    <string name="preset_read_only_desc">Rejects requests that need approval, including sensitive reads</string>
+    <string name="preset_ask_desc">Asks before sensitive reads and changes unless granted (default)</string>
+    <string name="preset_full_desc">Approves most actions. Dangerous tools and explicit model selection require confirmation each time.</string>
     <string name="full_confirm_title">Enable full access?</string>
     <string name="full_confirm_body">With full access the agent skips most confirmations and taps, changes settings and files directly; dangerous actions such as deleting files or sending SMS still ask. Only use it when you trust the current task.</string>
     <string name="full_confirm_check">I understand the risk and want to continue</string>
@@ -866,7 +866,7 @@
     <string name="mode_tool_web">Web</string>
     <string name="mode_tool_web_desc">Web search and reading pages</string>
     <string name="mode_tool_subagent">Subagents</string>
-    <string name="mode_tool_subagent_desc">Hand subtasks to subagents</string>
+    <string name="mode_tool_subagent_desc">The lead delegates tasks, checks evidence and combines results</string>
     <string name="mode_skills">Skills</string>
     <string name="mode_skills_desc">Let the model see and load installed skills</string>
     <string name="mode_preset">Default permission</string>
@@ -1014,6 +1014,10 @@
     <string name="engine_compat_desc">Turn on if the engine keeps crashing on this device (SIGSEGV): JavaScript is interpreted instead of compiled to machine code, more stable but slower; networking and image attachments keep working. Applies when the idle engine restarts.</string>
     <string name="engine_compat_auto">Turned on automatically %1$s after repeated engine crashes; once you turn it off it stays off.</string>
     <string name="engine_version">Engine version</string>
+    <string name="collaboration_approval">Send this task to the model below? Its provider receives the task and data read by the agent. Charges may apply.</string>
+    <string name="collaboration_group">Model collaboration</string>
+    <string name="collaboration_model">Optional collaborator</string>
+    <string name="collaboration_hint">By default, agents use the conversation model. Choose another model for independent reviews. Each explicit selection needs confirmation. Its provider receives the subtask and its tool results. Additional charges may apply.</string>
     <string name="title_group">Conversation titles</string>
     <string name="title_auto">Auto-generate titles</string>
     <string name="title_auto_desc">After a new conversation\'s first reply, a model names it in a few words from the first message and the start of the reply (in the conversation\'s language). It runs in the background and never slows the conversation; on failure the title stays as it was. A conversation you renamed is never overwritten.</string>
@@ -1128,4 +1132,6 @@
     <string name="image_remote">The image is on the remote computer (%1$s) and can’t be shown on the phone</string>
     <string name="image_saved">Saved to %1$s</string>
     <string name="image_save_failed">Could not save the image</string>
+    <string name="shared_extension_review">Another app requested an extension import. Continuing reads the file or contacts the shared address. Continue only for a trusted source.</string>
+    <string name="shared_extension_failed">Could not read the share. The file limit is 64 MiB.</string>
 </resources>

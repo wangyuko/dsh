@@ -1,7 +1,9 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.quick
 
 import android.content.Context
 import android.content.Intent
+import io.github.jackwener.dsh.core.platform.acceptsSharedContent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -243,10 +245,13 @@ class QuickActivity : ComponentActivity() {
         val text = listOfNotNull(i.getStringExtra(Intent.EXTRA_SUBJECT), i.getStringExtra(Intent.EXTRA_TEXT)).distinct().joinToString("\n")
         if (text.isNotBlank()) draft.text = (draft.text + (if (draft.text.isBlank()) "" else "\n") + text).trim()
         @Suppress("DEPRECATION")
-        val uris: List<Uri> = if (i.action == Intent.ACTION_SEND) listOfNotNull(i.getParcelableExtra(Intent.EXTRA_STREAM))
-            else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM) ?: emptyList()
+        val uris = runCatching {
+            val items = if (i.action == Intent.ACTION_SEND) listOfNotNull(i.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM))
+                else i.getParcelableArrayListExtra<android.os.Parcelable>(Intent.EXTRA_STREAM).orEmpty()
+            items.filterIsInstance<Uri>().distinct().take(32).filter { acceptsSharedContent(it) }
+        }.getOrDefault(emptyList())
         if (uris.isEmpty()) return
-        val (images, files) = uris.partition { (contentResolver.getType(it) ?: i.type ?: "").startsWith("image/") }
+        val (images, files) = uris.partition { (runCatching { contentResolver.getType(it) }.getOrNull() ?: i.type ?: "").startsWith("image/") }
         // Content URIs are only readable while we hold the grant: decode / copy them now.
         lifecycleScope.launch {
             if (images.isNotEmpty()) addImages(this@QuickActivity, draft, images)

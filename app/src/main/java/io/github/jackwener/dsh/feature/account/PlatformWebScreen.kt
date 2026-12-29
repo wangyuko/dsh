@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.account
 
 import android.annotation.SuppressLint
@@ -399,10 +400,10 @@ private const val BODY_TEXT = "(function(){return document.body?document.body.in
 private fun openIntentUrl(view: WebView, url: String, mainFrame: Boolean, hooks: WebHooks): Boolean {
     val intent = runCatching { Intent.parseUri(url, Intent.URI_INTENT_SCHEME) }.getOrNull()
     val scheme = intent?.data?.scheme?.lowercase() ?: intent?.scheme?.lowercase()
-    if (intent != null && scheme !in setOf("file", "content", "android-app")) {
-        intent.component = null
-        intent.selector = null
-        if (openOutside(view.context, intent)) return false
+    if (intent?.data != null && scheme !in setOf(null, "", "file", "content", "android-app", "javascript", "data", "blob", "intent")) {
+        // Forward a navigation only. Page-supplied extras, actions and flags stay in the WebView.
+        val navigation = Intent(Intent.ACTION_VIEW, intent.data).setPackage(intent.`package`)
+        if (openOutside(view.context, navigation)) return false
     }
     val fallback = if (mainFrame) SignInRouting.intentFallback(url) else null
     return when {
@@ -417,9 +418,9 @@ private fun openOutside(context: Context, intent: Intent): Boolean = try {
     context.startActivity(intent.addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     true
 } catch (e: ActivityNotFoundException) {
-    Log.i(TAG, "no handler for ${intent.data?.scheme}: ${e.message}"); false
+    Log.i(TAG, "external navigation unavailable"); false
 } catch (e: SecurityException) {
-    Log.i(TAG, "not allowed: ${e.message}"); false
+    Log.i(TAG, "external navigation unavailable"); false
 } catch (e: RuntimeException) {
-    Log.i(TAG, "cannot launch ${intent.data?.scheme}: ${e.message}"); false
+    Log.i(TAG, "external navigation unavailable"); false
 }

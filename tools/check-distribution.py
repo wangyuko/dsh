@@ -58,6 +58,9 @@ shortcuts = ET.parse(root / "app/src/main/res/xml/shortcuts.xml")
 targets = [i.get("{http://schemas.android.com/apk/res/android}targetPackage")
            for i in shortcuts.iter("intent")]
 require(targets and set(targets) == {package}, "shortcut packages")
+preview = read("app/src/preview/res/xml/shortcuts.xml")
+require(preview == read("app/src/main/res/xml/shortcuts.xml").replace(package, package + ".preview0312"), "preview shortcut targets")
+require('applicationIdSuffix = ".preview0312"' in gradle, "preview package")
 if (root / "update/latest.json").exists():
     manifest = load("update/latest.json")
     require(manifest["packageName"] == package and

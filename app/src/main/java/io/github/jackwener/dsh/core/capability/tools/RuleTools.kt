@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.capability.tools
 
 import io.github.jackwener.dsh.core.capability.CallContext
@@ -63,7 +64,7 @@ class RuleTools @Inject constructor(
                     Card.Event(spec.name, time = describeTrigger(spec.trigger, zh), actions = listOf(automationPage)))
             }
         },
-        object : Tool("rule_list", ToolGroup.Rules, Risk.read, false, "List automations with their specs and status.", {}) {
+        object : Tool("rule_list", ToolGroup.Rules, Risk.sensitive, false, "List automations with their specs and status.", {}) {
             override suspend fun invoke(args: JsonObject, call: CallContext): ToolResult {
                 val all = rules.all()
                 val items = all.map { r ->

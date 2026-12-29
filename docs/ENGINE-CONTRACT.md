@@ -268,7 +268,7 @@ an offset past its log (`LogSeqs`), never treating a seq as a cross-generation i
   the Agent's next model request (between steps, also inside a running turn), names the model in the system prompt,
   and dsh's `installModelSelection` adds its switch notice (`user/message` `source { kind: 'model-selection', form:
   'notice', summary: 'from → to' }`, the app shows a quiet line) to the first request after a provider/model change.
-  Subagents take the route of their parent's latest request (dsh-subagent). Sent before the Agent exists, it is
+  Subagents inherit the parent route by default. Sent before the Agent exists, it is
   selected at `agent/created` (new or resumed). `model: null` goes back to the Agent's creation route (`initialize`'s).
   A resumed session starts on `initialize`'s route again (the SDK server selects it): the app re-sends its own.
   A conversation whose own model is no longer available (provider removed or disabled, model dropped) runs on the
@@ -284,12 +284,16 @@ an offset past its log (`LogSeqs`), never treating a seq as a cross-generation i
 - Approval friction (plugin-guard, before anything reaches the app): read-only shell commands (`ls`, `cat`, `grep`,
   `getprop`, `dumpsys`, `settings get`, `pm list`, … with no output redirect; hardline-parsed) run without asking in
   every mode; `write`/`edit` inside `HOME`/`TMPDIR` run without asking unless the mode is 仅可查看 or unknown; a
-  `sensitive` device tool runs without asking in a conversation unless the mode is 仅可查看 (then it is refused).
-  `dangerous` tools always ask.
-- What reaches the app is answered by the conversation's mode (`SessionStore.approve`): `read-only` rejects,
-  `danger-full-access` allows everything but `dangerous`, `workspace-write` shows a card (允许一次 / 本会话允许 / 拒绝).
-  本会话允许 is app-side: later requests for that tool in the same root session are answered `allowed-once` without a
-  card. `dangerous` tools always show a card.
+  `sensitive` device tool goes through approval. Read-only rejects approval requests before they reach the app.
+- Interactive app policy (`SessionStore.approve`): `read-only` rejects, `workspace-write` (default) asks for sensitive
+  reads and changes unless the user already granted that tool in this session. `danger-full-access` allows most
+  requests. Both writable presets require one-time approval for `dangerous` device tools and explicit child routes.
+  A pending approval cannot be granted while the session is read-only.
+- The app overlay sets `subagent-model-selection-settings` with `enabled` and `allowedModels` (one selected
+  provider/model pair or an empty array). No default child override. A fresh `subagent` can discover routes with
+  `list_subagent_models`. Android accepts explicit selection only from the interactive root, for that exact
+  configured pair, after individual approval. Forks inherit the route and prior context. Role-specific
+  `android:collaboration` guidance stays stable across deferred loading and is omitted in modes without delegation.
 - Unattended (`auto_…`) sessions: the model gets a runtime-context note (nobody is watching, only the rule's tools run,
   unlock-waiting tools listed from metadata, finish with a notification-sized result); `user-question/ask` is never sent
   for them — plugin-guard answers "nobody is available" itself. No engine-side auto-allow of writes there.

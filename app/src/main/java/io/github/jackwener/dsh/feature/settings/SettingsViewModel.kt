@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.settings
 
 import android.content.Context
@@ -101,13 +102,17 @@ class SettingsViewModel @Inject constructor(
     suspend fun saveProvider(p: ProviderConfig, key: String?, headerRows: List<HeaderRow>? = null) {
         val k = key?.trim().orEmpty()
         val previous = repo.current().providers.firstOrNull { it.id == p.id }
-        val plan = headerRows?.let { planHeaders(p.id, it, previous) }
+        val moved = previous != null && !io.github.jackwener.dsh.core.provider.sameProviderOrigin(previous.baseUrl, p.baseUrl)
+        val plan = headerRows?.let { rows ->
+            planHeaders(p.id, if (moved) rows.filter { it.value.isNotBlank() } else rows, previous)
+        }
         withContext(Dispatchers.IO) {
             if (k.isNotEmpty()) secrets.write(p.secretName, k)
+            else if (moved) secrets.clear(p.secretName)
             plan?.write?.forEach { (name, value) -> secrets.write(name, value) }
             plan?.clear?.forEach { secrets.clear(it) }
         }
-        repo.saveProvider(p.copy(hasKey = p.hasKey || k.isNotEmpty(), headers = plan?.headers ?: p.headers))
+        repo.saveProvider(p.copy(hasKey = (!moved && p.hasKey) || k.isNotEmpty(), headers = plan?.headers ?: if (moved) emptyList() else p.headers))
     }
     fun deleteProvider(p: ProviderConfig) = viewModelScope.launch {
         withContext(Dispatchers.IO) { secrets.clear(p.secretName); p.headers.filter { it.secret }.forEach { secrets.clear(p.headerSecretName(it.name)) } }
@@ -120,8 +125,9 @@ class SettingsViewModel @Inject constructor(
     fun setProviderEnabled(p: ProviderConfig, on: Boolean) = viewModelScope.launch { repo.saveProvider(p.copy(enabled = on)) }
     /** `GET {baseUrl}/models` with [key] (or the stored key of [existing]); also the connection test. */
     suspend fun fetchModels(baseUrl: String, key: String?, existing: ProviderConfig?, headerRows: List<HeaderRow>? = null, sessionHeader: String? = existing?.sessionHeader): Result<io.github.jackwener.dsh.core.provider.FetchedModels<io.github.jackwener.dsh.core.provider.RemoteModel>> = withContext(Dispatchers.IO) {
-        val k = key?.trim()?.takeIf { it.isNotEmpty() } ?: existing?.takeIf { it.hasKey }?.let { secrets.read(it.secretName) }
-        val headers = requestHeaders(existing, headerRows, sessionHeader)
+        val same = existing?.takeIf { io.github.jackwener.dsh.core.provider.sameProviderOrigin(it.baseUrl, baseUrl) }
+        val k = keyFor(same, key)
+        val headers = requestHeaders(same, headerRows, sessionHeader)
         io.github.jackwener.dsh.core.provider.fetchModelsResolving(baseUrl, k) { u, kk -> io.github.jackwener.dsh.core.provider.fetchModels(u, kk, headers) }
     }
     private fun keyFor(existing: ProviderConfig?, typed: String?): String? =
@@ -131,9 +137,10 @@ class SettingsViewModel @Inject constructor(
     suspend fun verifyModels(baseUrl: String, key: String?, existing: ProviderConfig?, candidates: List<String>, onTesting: (String) -> Unit,
         headerRows: List<HeaderRow>? = null, sessionHeader: String? = existing?.sessionHeader, api: String = existing?.api ?: API_CHAT): VerifyOutcome =
         withContext(Dispatchers.IO) {
-            val k = keyFor(existing, key)
+            val same = existing?.takeIf { io.github.jackwener.dsh.core.provider.sameProviderOrigin(it.baseUrl, baseUrl) }
+            val k = keyFor(same, key)
             // A fresh session id per probe: each test call stands alone (appRequestHeaders).
-            verifyCandidates(candidates, onTesting = onTesting) { probeModel(baseUrl, k, it, requestHeaders(existing, headerRows, sessionHeader), api) }
+            verifyCandidates(candidates, onTesting = onTesting) { probeModel(baseUrl, k, it, requestHeaders(same, headerRows, sessionHeader), api) }
         }
 
     /** Saves the editor's provider and, when [main] is set (a model that passed 测试), makes that model the main model. */
@@ -184,6 +191,7 @@ class SettingsViewModel @Inject constructor(
     fun setVoiceOnAssist(on: Boolean) = viewModelScope.launch { repo.setVoiceOnAssist(on) }
     fun setAutoUpdateCheck(on: Boolean) = viewModelScope.launch { repo.setAutoUpdateCheck(on) }
     fun setAutoTitle(on: Boolean) = viewModelScope.launch { repo.setAutoTitle(on) }
+    fun setCollaborator(provider: String?, model: String?) = viewModelScope.launch { repo.setCollaborator(provider, model) }
     fun setTitleModel(provider: String?, model: String?) = viewModelScope.launch { repo.setTitleModel(provider, model) }
     fun setTitleEffort(effort: String?) = viewModelScope.launch { repo.setTitleEffort(effort) }
     fun setEngineKeepAlive(on: Boolean) = viewModelScope.launch { engine.setKeepAlive(on) }

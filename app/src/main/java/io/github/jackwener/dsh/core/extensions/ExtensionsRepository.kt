@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.extensions
 
 import android.content.Context
@@ -116,10 +117,18 @@ class ExtensionsRepository @Inject constructor(
     suspend fun stage(uri: Uri): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "ext-staging").apply { mkdirs() }
         val name = displayName(uri)?.let(::safeFileName) ?: "upload-${System.currentTimeMillis()}"
-        val out = File(dir, name)
-        context.contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } }
-            ?: throw ExtException(UserError("bad-archive", ""))
-        out
+        require(uri.scheme == "content")
+        val isolated = java.nio.file.Files.createTempDirectory(dir.toPath(), "item-").toFile()
+        try {
+            val out = File(isolated, name)
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                out.outputStream().use { sink -> copyLimited(input, sink) }
+            } ?: throw ExtException(UserError("bad-archive", ""))
+            out
+        } catch (e: Exception) {
+            isolated.deleteRecursively()
+            throw e
+        }
     }
 
     private fun displayName(uri: Uri): String? = runCatching {
@@ -143,7 +152,7 @@ class ExtensionsRepository @Inject constructor(
     suspend fun saveMcp(server: McpServer, headerValues: Map<String, String>) {
         withContext(Dispatchers.IO) {
             val old = servers().firstOrNull { it.id == server.id }
-            old?.headerNames?.filter { it !in server.headerNames }?.forEach { secrets.clear(old.secretName(it)) }
+            old?.headerNames?.filter { it !in server.headerNames || old.secretName(it) != server.secretName(it) }?.forEach { secrets.clear(old.secretName(it)) }
             headerValues.forEach { (h, v) -> if (v.isNotEmpty()) secrets.write(server.secretName(h), v) }
         }
         settings.saveMcpServer(server)
@@ -202,9 +211,21 @@ class ExtensionsRepository @Inject constructor(
     companion object {
         private const val TAG = "Extensions"
 
+        internal fun copyLimited(input: java.io.InputStream, output: java.io.OutputStream, limit: Long = 64L * 1024 * 1024) {
+            var total = 0L
+            val block = ByteArray(8192)
+            while (true) {
+                val n = input.read(block)
+                if (n < 0) return
+                total += n
+                require(total <= limit) { "Extension exceeds size limit" }
+                output.write(block, 0, n)
+            }
+        }
+
         /** A staging file name: the picked name without path separators or control characters. */
         fun safeFileName(name: String): String =
-            name.substringAfterLast('/').replace(Regex("[\\u0000-\\u001f\\\\:*?\"<>|]"), "_").trim().take(120).ifEmpty { "upload" }
+            name.substringAfterLast('/').replace(Regex("[\\u0000-\\u001f\\\\:*?\"<>|]"), "_").trim().take(120).takeUnless { it.isEmpty() || it == "." || it == ".." } ?: "upload"
     }
 }
 

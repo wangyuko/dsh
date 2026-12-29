@@ -117,9 +117,9 @@
     <string name="preset_read_only">仅可查看</string>
     <string name="preset_ask">操作需确认</string>
     <string name="preset_full">完全权限</string>
-    <string name="preset_read_only_desc">只读取信息，拒绝所有改动手机的操作</string>
-    <string name="preset_ask_desc">改动手机前逐次请你审批</string>
-    <string name="preset_full_desc">全部自动批准，只有给别人发消息前会确认（默认）</string>
+    <string name="preset_read_only_desc">拒绝需要审批的操作，包括敏感数据读取</string>
+    <string name="preset_ask_desc">敏感读取和修改需审批，可按工具授权（默认）</string>
+    <string name="preset_full_desc">自动批准多数操作，危险工具和指定协作模型逐次确认</string>
     <string name="full_confirm_title">确认启用完全权限？</string>
     <string name="full_confirm_body">启用完全权限后，智能体将减少确认步骤，直接点按、修改设置和文件；删除文件、发送短信等危险操作仍会请你确认。仅建议在你信任当前任务时使用。</string>
     <string name="full_confirm_check">我已了解风险，并愿意继续</string>
@@ -866,7 +866,7 @@
     <string name="mode_tool_web">联网</string>
     <string name="mode_tool_web_desc">联网搜索和读取网页</string>
     <string name="mode_tool_subagent">子智能体</string>
-    <string name="mode_tool_subagent_desc">把子任务交给子智能体处理</string>
+    <string name="mode_tool_subagent_desc">由主模型分工、核验并汇总子任务结果</string>
     <string name="mode_skills">技能</string>
     <string name="mode_skills_desc">让模型查看并加载已安装的技能</string>
     <string name="mode_preset">默认权限</string>
@@ -1014,6 +1014,10 @@
     <string name="engine_compat_desc">引擎在本机反复闪退（SIGSEGV）时打开：JavaScript 只解释执行，不再即时编译成机器码，更稳定但更慢；网络请求和图片附件照常可用。引擎空闲时重启生效。</string>
     <string name="engine_compat_auto">%1$s 检测到引擎连续崩溃，已自动开启；关闭后不再自动开启。</string>
     <string name="engine_version">引擎版本</string>
+    <string name="collaboration_approval">允许将此子任务交给下方模型？该服务商会收到任务内容和子智能体读取的数据，可能产生费用。</string>
+    <string name="collaboration_group">多模型协作</string>
+    <string name="collaboration_model">可选协作模型</string>
+    <string name="collaboration_hint">默认跟随对话模型。选定后，可让另一个模型独立复核。每次指定模型都需确认，服务商会收到子任务及其工具结果，可能产生额外费用。</string>
     <string name="title_group">对话标题</string>
     <string name="title_auto">自动生成对话标题</string>
     <string name="title_auto_desc">新对话第一轮回复完成后，用模型根据首条消息和回复开头起一个短标题（跟随对话语言），在后台进行，不影响对话本身；失败时保留原标题。手动改过名的对话不会被覆盖。</string>
@@ -1128,4 +1132,6 @@
     <string name="image_remote">图片在远程电脑上（%1$s），手机无法显示</string>
     <string name="image_saved">已保存到 %1$s</string>
     <string name="image_save_failed">图片保存失败</string>
+    <string name="shared_extension_review">外部应用请求导入扩展。确认后会读取文件或访问分享的地址。请仅继续处理可信来源。</string>
+    <string name="shared_extension_failed">无法读取分享内容，文件上限为 64 MiB。</string>
 </resources>

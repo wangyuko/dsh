@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.remote
 
 import io.github.jackwener.dsh.core.provider.DEFAULT_DEEPSEEK_MODEL
@@ -27,13 +28,16 @@ data class RemoteHost(
     val provider: String = DEFAULT_PROVIDER,
     val model: String = DEFAULT_DEEPSEEK_MODEL,
     /** Hand this phone's DeepSeek API key to the remote dsh (as DEEPSEEK_API_KEY, over the SSH channel). */
-    val shareApiKey: Boolean = true,
+    val shareApiKey: Boolean = false,
     /** The trusted host key (OpenSSH public key line) and its SHA-256 fingerprint; null until the user confirmed one. */
     val hostKey: String? = null,
     val hostKeyFingerprint: String? = null,
 ) {
     /** `user@host:port` for display (IPv6 in brackets). */
     val address: String get() = "$user@${RemoteAddress.display(host)}" + if (port != 22) ":$port" else ""
+
+    fun sameLogin(address: String, sshPort: Int?, login: String): Boolean =
+        RemoteAddress.normalize(host) == RemoteAddress.normalize(address) && sshPort == port && user == login.trim()
 
     fun secretName(kind: Secret) = "remote-$id-${kind.slot}"
 

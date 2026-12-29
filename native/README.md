@@ -5,7 +5,7 @@ Builds what the `:engine` process loads:
 
 | Output | jniLibs name | What |
 |---|---|---|
-| `libnode.so` | `libnode.so` | Node.js v24.22.3 as a shared library, bionic arm64, min API 29 |
+| `libnode.so` | `libnode.so` | Node.js v24.24.0 as a shared library, bionic arm64, min API 29 |
 | `libdshengine.so` | `libdshengine.so` | JNI wrapper: `NodeRuntime.nativeStart(String[] args, int stdin, int stdout, int stderr)` → `node::Start()` |
 | `libdshnode.so` | `libdshnode.so` | `node` executable for child processes (bundled pnpm, JS MCP servers, plugins spawning `node`): Node's own `main()` → `node::Start()`, PIE, `DT_NEEDED libnode.so`, `RUNPATH $ORIGIN` |
 | `libc++_shared.so` | `libc++_shared.so` | from the NDK r29 sysroot |
@@ -71,7 +71,7 @@ Avoid global configure changes: a global define rebuilds all of V8. Prefer targe
 Stages:
 
 1. **toolchain**: writes `$WORK/android-tc/bin/target-{cc,cxx}` wrappers.
-2. **node**: downloads and sha256-checks `node-v24.22.3.tar.xz`, applies `patches/node/*.patch`, builds the `libnode`
+2. **node**: downloads and sha256-checks `node-v24.24.0.tar.xz`, applies `patches/node/*.patch`, builds the `libnode`
    ninja target, strips it into `$OUT/libnode.so` (unstripped copy in `$WORK/out/symbols/`), copies `libc++_shared.so`.
 3. **headers**: `tools/install.py --headers-only` into `$WORK/out/node-headers/include/node` (this build's headers and
    `config.gypi`, used by the JNI wrapper and addons).
@@ -116,7 +116,7 @@ From Termux `packages/nodejs-lts` (Node 24.22.1), applied with `patch -p1`:
 | `termux-avoid-ficlone-ioctl` | libuv: skip the FICLONE ioctl (SELinux/seccomp denials) |
 | `termux-common.gypi` | drop the android branch that references undefined `android_ndk_path` |
 | `termux-deps-uv-src-unix-process.c` | libuv: no setgroups/setgid/setuid in children (seccomp kills app processes) |
-| `termux-deps-uv-uv.gyp` | include ordering for bionic. Node 24.22.3 already sets `_GNU_SOURCE` for Android |
+| `termux-deps-uv-uv.gyp` | include ordering for bionic. Node 24.24.0 already sets `_GNU_SOURCE` for Android |
 | `termux-deps-uvwasi-src-uvwasi.c` | enable WASI `fd_readdir` |
 | `termux-deps-v8-src-trap-handler-trap-handler.h` | V8 wasm trap handler off (nodejs/node#36287) |
 | `termux-fix_multiple_definitions` | libuv: duplicate `uv_get_free_memory` |

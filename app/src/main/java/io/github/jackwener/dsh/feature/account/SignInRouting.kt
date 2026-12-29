@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.account
 
 import android.content.Intent
@@ -33,7 +34,7 @@ internal object SignInRouting {
     private const val APP_HOST = "account"
 
     /** The engine's completion link `dsh-android://account/login?result=…` (the scheme is case-insensitive). */
-    fun isCallback(uri: Uri?): Boolean = uri != null && uri.scheme?.lowercase() == APP_SCHEME && uri.host?.lowercase() == APP_HOST
+    fun isCallback(uri: Uri?): Boolean = uri != null && uri.scheme?.lowercase() == APP_SCHEME && uri.encodedAuthority?.lowercase() == APP_HOST && uri.encodedPath == "/login"
 
     fun route(uri: Uri): WebNav = when (uri.scheme?.lowercase()) {
         "http", "https", "about", "data", "blob", "javascript" -> WebNav.Load

@@ -189,11 +189,19 @@ stage_launcher() {
 # ---------------------------------------------------------------------------
 npm_fetch() {  # npm_fetch <name> <version> <dest-dir>
   local name="$1" ver="$2" dest="$3" base tgz
-  [ -f "$dest/package.json" ] && return 0
+  # Verify downloaded and cached sources against the same npm integrity pins as the engine.
   base="${name##*/}"
   tgz="$ADDON_BUILD/dl/$base-$ver.tgz"
   mkdir -p "$ADDON_BUILD/dl" "$dest"
   [ -f "$tgz" ] || curl -fsSL -o "$tgz" "https://registry.npmjs.org/$name/-/$base-$ver.tgz"
+  python3 - "$REPO/js/engine/package-lock.json" "$name" "$ver" "$tgz" <<'PYTHON'
+import base64, hashlib, json, sys
+lock, name, version, archive = sys.argv[1:]
+pin = json.load(open(lock))["packages"]["node_modules/" + name]
+integrity = "sha512-" + base64.b64encode(hashlib.sha512(open(archive, "rb").read()).digest()).decode()
+if pin["version"] != version or pin["integrity"] != integrity:
+    sys.exit("Native addon version or integrity mismatch: " + name)
+PYTHON
   tar -C "$dest" --strip-components=1 -xzf "$tgz"
 }
 

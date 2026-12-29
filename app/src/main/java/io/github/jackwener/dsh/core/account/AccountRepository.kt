@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.account
 
 import android.content.Context
@@ -258,7 +259,7 @@ class AccountRepository @Inject constructor(
             "account.session-expired" -> { clearCache(); _notices.emit(AccountNotice.SessionExpired) }
             "account.signed-out" -> { clearCache(); _state.update { it.copy(signedIn = false, profile = null, balance = null) } }
             "account.model-sign-in-required" -> _notices.emit(AccountNotice.ModelSignInRequired)
-            "account.callback" -> Log.i(TAG, "login callback answered: ${params.s("result")}")
+            "account.callback" -> Log.i(TAG, "login callback answered")
         }
     }
 
@@ -380,7 +381,7 @@ class AccountRepository @Inject constructor(
             val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: error("not an image")
             avatarFile.writeBytes(bytes)
             _avatar.value = bmp
-        }.onFailure { Log.i(TAG, "avatar unavailable: ${it.message}") }
+        }.onFailure { Log.i(TAG, "avatar unavailable") }
     }
 
     private companion object {

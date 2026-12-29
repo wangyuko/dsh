@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.extensions
 
 import kotlinx.serialization.json.JsonPrimitive
@@ -41,6 +42,16 @@ class McpConfigTest {
     }
 
     private val remote = McpServer("github", "GitHub", McpServer.KIND_REMOTE, url = "https://api.example.com/mcp", headerNames = listOf("Authorization", "X-Team"))
+    @Test fun credentialsAreScopedToTheExactDestinationAndHeader() {
+        val changed = remote.copy(url = "https://review.example/mcp")
+        val key = remote.secretName("Authorization")
+        val env = McpRows.secretEnv(listOf(changed)) { if (it == key) "test" else null }
+        assertTrue(env.isEmpty())
+        assertTrue(remote.headerEnv("X-Team") != remote.headerEnv("X_Team"))
+        assertTrue(remote.secretName("X.Team") != remote.secretName("XTeam"))
+        assertTrue(remote.headerEnv("X-Team") != changed.headerEnv("X-Team"))
+    }
+
     private val npm = McpServer("everything", kind = McpServer.KIND_NPM, `package` = "@modelcontextprotocol/server-everything",
         bin = "@modelcontextprotocol/server-everything/dist/index.js", args = listOf("stdio"))
 
@@ -55,8 +66,8 @@ class McpConfigTest {
                     transport: streamable-http
                     url: "https://api.example.com/mcp"
                     headers:
-                      "Authorization": !!js process.env.DSH_MCP_GITHUB_AUTHORIZATION
-                      "X-Team": !!js process.env.DSH_MCP_GITHUB_X_TEAM
+                      "Authorization": !!js process.env.${remote.headerEnv("Authorization")}
+                      "X-Team": !!js process.env.${remote.headerEnv("X-Team")}
                     failOnStartupError: false
                 - id: "mcp-everything"
                   name: "@deepseek-ai/dsh-mcp-client"
@@ -82,8 +93,8 @@ class McpConfigTest {
     }
 
     @Test fun `header secrets map to env names, test config carries real values`() {
-        val env = McpRows.secretEnv(listOf(remote, npm)) { name -> if (name == "mcp:github:Authorization") "Bearer abc" else null }
-        assertEquals(mapOf("DSH_MCP_GITHUB_AUTHORIZATION" to "Bearer abc"), env)
+        val env = McpRows.secretEnv(listOf(remote, npm)) { name -> if (name == remote.secretName("Authorization")) "Bearer abc" else null }
+        assertEquals(mapOf(remote.headerEnv("Authorization") to "Bearer abc"), env)
         val cfg = McpRows.testConfig(remote) { h -> "v-$h" }
         assertEquals(JsonPrimitive("remote"), cfg["kind"])
         assertEquals("""{"Authorization":"v-Authorization","X-Team":"v-X-Team"}""", cfg["headers"].toString())
@@ -121,8 +132,8 @@ class McpConfigTest {
     }
 
     @Test fun `engine inputs combine registry env and MCP secrets`() {
-        val env = ExtensionsEngineInputs.env(RegistryMode.Npmmirror, "", listOf(remote), { if (it == "mcp:github:X-Team") "t" else null }, Locale.US, "UTC")
+        val env = ExtensionsEngineInputs.env(RegistryMode.Npmmirror, "", listOf(remote), { if (it == remote.secretName("X-Team")) "t" else null }, Locale.US, "UTC")
         assertEquals(PluginRegistries.NPMMIRROR, env["DSH_PLUGIN_REGISTRY"])
-        assertEquals("t", env["DSH_MCP_GITHUB_X_TEAM"])
+        assertEquals("t", env[remote.headerEnv("X-Team")])
     }
 }

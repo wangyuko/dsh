@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.extensions
 
 import androidx.compose.foundation.layout.Arrangement
@@ -158,7 +159,13 @@ fun McpEditorPage(vm: ExtensionsViewModel, serverId: String?, npmNew: Boolean, o
         }
         if (kind == McpServer.KIND_REMOTE) {
             SettingsRow(stringResource(R.string.ext_mcp_url), null, stacked = true) {
-                DInput(url, { url = it.trim(); test = null }, placeholder = "https://example.com/mcp", keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
+                DInput(url, { value ->
+                    if (value.trim() != url) {
+                        headers.indices.forEach { i -> headers[i] = headers[i].first to "" }
+                        test = null
+                    }
+                    url = value.trim()
+                }, placeholder = "https://example.com/mcp", keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri)
                 // SSE-only endpoints are refused before anything is saved.
                 if (url.isNotBlank()) (McpImport.classify("x", kotlinx.serialization.json.buildJsonObject { put("url", kotlinx.serialization.json.JsonPrimitive(url)) }) as? McpCandidate.Unsupported)?.let {
                     Text(stringResource(R.string.err_mcp_sse_only), Modifier.padding(top = 4.dp), style = DshType.xxs12, color = c.warnLabel)
@@ -170,7 +177,7 @@ fun McpEditorPage(vm: ExtensionsViewModel, serverId: String?, npmNew: Boolean, o
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(Modifier.weight(0.4f)) { DInput(h, { if (i in headers.indices) headers[i] = it.trim() to headers[i].second }, placeholder = "Authorization") }
                             Box(Modifier.weight(0.6f)) {
-                                DInput(v, { if (i in headers.indices) headers[i] = headers[i].first to it }, placeholder = if (existing?.headerNames?.contains(h) == true) stringResource(R.string.ext_mcp_header_keep) else "Bearer …", secret = true)
+                                DInput(v, { if (i in headers.indices) headers[i] = headers[i].first to it }, placeholder = if (existing?.url == url && existing.headerNames.contains(h)) stringResource(R.string.ext_mcp_header_keep) else "Bearer …", secret = true)
                             }
                             IconBtn(R.drawable.dsw_close_outline, { if (i in headers.indices) headers.removeAt(i) }, size = 32.dp)
                         }
@@ -223,9 +230,12 @@ fun McpEditorPage(vm: ExtensionsViewModel, serverId: String?, npmNew: Boolean, o
                 busy = true; test = null
                 scope.launch {
                     val d = draft()
-                    val r = vm.testMcp(d, headerValues())
-                    busy = false; test = r
-                    if (r.ok) { vm.saveRemoteMcp(d, headerValues()); onDone() }
+                    val values = headerValues()
+                    val r = vm.testMcp(d, values)
+                    busy = false
+                    if (d != draft() || values != headerValues()) return@launch
+                    test = r
+                    if (r.ok) { vm.saveRemoteMcp(d, values); onDone() }
                 }
             }, size = BtnSize.Sm, enabled = valid && !sse && !busy)
         } else if (existing == null) {

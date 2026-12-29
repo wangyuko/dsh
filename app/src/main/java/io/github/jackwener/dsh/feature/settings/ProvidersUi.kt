@@ -325,7 +325,7 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
     val s by vm.settings.collectAsStateWithLifecycle()
     var name by rememberSaveable { mutableStateOf(existing?.name ?: defaultName) }
     var baseUrl by rememberSaveable { mutableStateOf(existing?.baseUrl ?: preset.baseUrl) }
-    var key by rememberSaveable { mutableStateOf("") }
+    var key by remember { mutableStateOf("") }
     val selected = remember { mutableStateListOf<String>().apply { addAll(existing?.models ?: preset.models) } }
     val offered = remember { mutableStateListOf<String>().apply { addAll(existing?.models ?: preset.models) } }
     var typed by rememberSaveable { mutableStateOf("") }
@@ -378,7 +378,8 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
     var pendingMain by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val current = existing
-    val needsKey = !preset.keyOptional && current?.hasKey != true
+    val canReuse = existing != null && io.github.jackwener.dsh.core.provider.sameProviderOrigin(existing.baseUrl, baseUrl)
+    val needsKey = !preset.keyOptional && (!canReuse || current?.hasKey != true)
     // 高级设置: extra request headers and the per-conversation session header (js patch 18).
     val headerRows = remember { mutableStateListOf<HeaderRow>().apply { addAll(headerRowsOf(existing)) } }
     var sessionHeader by rememberSaveable { mutableStateOf(if (existing != null) existing.sessionHeader.orEmpty() else preset.sessionHeader.orEmpty()) }
@@ -486,7 +487,13 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
             Text(stringResource(R.string.prov_name), style = DshType.xs13m, color = c.labelSecondary)
             DInput(name, { name = it }, placeholder = defaultName)
             Text(stringResource(R.string.prov_base_url), style = DshType.xs13m, color = c.labelSecondary)
-            DInput(baseUrl, { baseUrl = it.trim() }, placeholder = "https://…/v1", keyboardType = KeyboardType.Uri)
+            DInput(baseUrl, { value ->
+                if (!io.github.jackwener.dsh.core.provider.sameProviderOrigin(baseUrl, value)) {
+                    key = ""
+                    headerRows.indices.forEach { i -> headerRows[i] = headerRows[i].copy(value = "") }
+                }
+                baseUrl = value.trim()
+            }, placeholder = "https://…/v1", keyboardType = KeyboardType.Uri)
             Text(stringResource(R.string.prov_base_url_hint), style = DshType.xxs12, color = c.labelTertiary)
             if (preset.responses || api == API_RESPONSES) {
                 Text(stringResource(R.string.prov_api), style = DshType.xs13m, color = c.labelSecondary)
@@ -499,7 +506,7 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
             if (NetDiagnose.isOnDeviceAddress(baseUrl)) Text(stringResource(R.string.prov_local_warning), style = DshType.xxs12, color = c.amber)
             preset.localHint?.let { Text(stringResource(it), style = DshType.xxs12, color = c.labelTertiary) }
             Text(stringResource(if (preset.keyOptional) R.string.prov_key_optional else R.string.api_key_label), style = DshType.xs13m, color = c.labelSecondary)
-            DInput(key, { key = it }, placeholder = if (existing?.hasKey == true) stringResource(R.string.prov_key_saved) else "sk-…", secret = true, keyboardType = KeyboardType.Password)
+            DInput(key, { key = it }, placeholder = if (canReuse && existing?.hasKey == true) stringResource(R.string.prov_key_saved) else "sk-…", secret = true, keyboardType = KeyboardType.Password)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val keysUrl = preset.keysUrl
                 if (keysUrl != null) Text(stringResource(R.string.prov_get_key), Modifier.weight(1f).clip(Radius.sm).clickable {
@@ -552,7 +559,7 @@ private fun ProviderEditor(vm: SettingsViewModel, existing: ProviderConfig?, pre
                 Text(stringResource(R.string.prov_session_header_hint), style = DshType.xxs12, color = c.labelTertiary)
                 Text(stringResource(R.string.prov_headers), style = DshType.xs13m, color = c.labelSecondary)
                 headerRows.forEachIndexed { i, r ->
-                    val savedSecret = existing?.headers?.any { it.secret && it.name.equals(r.name.trim(), true) } == true
+                    val savedSecret = canReuse && existing?.headers?.any { it.secret && it.name.equals(r.name.trim(), true) } == true
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         DInput(r.name, { if (i in headerRows.indices) headerRows[i] = headerRows[i].copy(name = it.trim()) }, Modifier.weight(1f), placeholder = stringResource(R.string.prov_header_name))
                         DInput(r.value, { if (i in headerRows.indices) headerRows[i] = headerRows[i].copy(value = it) }, Modifier.weight(1.4f),

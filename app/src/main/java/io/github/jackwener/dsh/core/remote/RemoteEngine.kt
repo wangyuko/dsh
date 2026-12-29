@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.remote
 
 import android.content.Context
@@ -112,13 +113,13 @@ class RemoteEngine internal constructor(
                 scope.launch(Dispatchers.IO) { rt.close() }
                 throw RemoteException(RemoteException.Kind.Disconnected, "connection closed immediately after initialize")
             }
-            Log.i(TAG, "host $hostId gen $gen connected in ${System.currentTimeMillis() - t0} ms (cwd ${rt.cwd})")
+            Log.i(TAG, "host $hostId gen $gen connected in ${System.currentTimeMillis() - t0} ms")
             setState(RemoteState.Connected(rt.cwd))
             watchNetwork()
             scope.launch { delay(RestartPolicy.STABLE_MS); if (generation == gen && runtime === rt) restarts.recordHealthy() }
             return rt.peer
         } catch (e: RemoteException) {
-            Log.w(TAG, "host $hostId: connect failed (${e.kind}): ${e.message}")
+            Log.w(TAG, "host $hostId: connect failed (${e.kind})")
             setState(RemoteState.Failed(e))
             throw e
         } catch (e: Exception) {
@@ -172,8 +173,7 @@ class RemoteEngine internal constructor(
         val retryInMs: Long?
         synchronized(this) {
             if (gen != generation || gen == expectedExit || runtime == null) return
-            val tail = runtime?.stderrTail().orEmpty()
-            Log.w(TAG, "host $hostId gen $gen: link lost${if (tail.isNotEmpty()) " (stderr: ${tail.takeLast(300)})" else ""}")
+            Log.w(TAG, "remote link lost")
             teardownLocked(gen)
             retryInMs = if (networkChanged) NETWORK_SWITCH_RETRY_MS else restarts.recordFailure()
             networkChanged = false

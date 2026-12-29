@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.extensions
 
 import io.github.jackwener.dsh.core.engine.RpcJson
@@ -38,16 +39,22 @@ data class McpServer(
     val askBeforeCall: Boolean = false,
 ) {
     val local: Boolean get() = kind == KIND_NPM
-    fun secretName(header: String) = "mcp:$id:$header"
-    /** `DSH_MCP_<ID>_<HEADER>`: the engine environment variable carrying a header value. */
-    fun headerEnv(header: String) = "DSH_MCP_" + envPart(id) + "_" + envPart(header)
+    // Bind each credential to the saved destination and exact header. Use filename- and
+    // environment-safe names without merging punctuation or ambiguous field boundaries.
+    private fun binding(header: String): String {
+        val parts = listOf(id, kind, url.orEmpty().trim(), header)
+        val bytes = parts.joinToString("") { "${it.length}:$it" }.toByteArray()
+        return java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(java.util.Locale.ROOT, it) }
+    }
+    fun secretName(header: String) = "mcp2-" + binding(header)
+    fun headerEnv(header: String) = "DSH_MCP_" + binding(header)
 
     companion object {
         const val KIND_REMOTE = "remote"
         const val KIND_NPM = "npm"
         /** Each local server is a resident node process; more would hit Android 12+'s phantom-process limit and memory. */
         const val MAX_LOCAL_ENABLED = 4
-        private fun envPart(s: String) = s.uppercase().replace(Regex("[^A-Z0-9]"), "_")
 
         /** A free id derived from [name]. */
         fun newId(name: String, taken: Collection<String>): String {

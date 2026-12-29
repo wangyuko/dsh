@@ -21,7 +21,7 @@ Entry: `<ENGINE_DIR>/node_modules/@dsh-android/bundle-android/main.mjs` (replace
 | `DSH_PLUGIN_REGISTRY` | first registry (`https://…/`); unset = by region: npmmirror when `DSH_ANDROID_LOCALE` is `zh`, `zh-CN`, `zh-Hans*` or `DSH_ANDROID_TZ`/`TZ` is `Asia/{Shanghai,Chongqing,Chungking,Urumqi,Harbin}`, else npmjs |
 | `DSH_PLUGIN_FALLBACK_REGISTRIES` | comma-separated fallbacks; empty string = none; unset = the other official registry |
 | `DSH_ANDROID_SAFE_MODE=1` | start with every third-party plugin suspended (§1.3) |
-| `DSH_MCP_<ID>_<HEADER>` | secret MCP request header values, referenced from the overlay (§1.1); naming is the app's, the engine only evaluates the `!!js` the app wrote |
+| `DSH_MCP_<binding digest>` | secret MCP request header values, referenced from the overlay (§1.1); naming is the app's, the engine only evaluates the `!!js` the app wrote |
 
 Exported by the engine into its own `process.env` before boot (usable from overlay `!!js` and by plugins):
 `DSH_NODE_BIN` (the value used), `DSH_ANDROID_ENV_CJS` (the current `android-env.cjs`), `DSH_ANDROID_MCP_DIR`
@@ -59,7 +59,7 @@ compaction-basic, tool-web rows) plus one row per enabled MCP server:
         transport: streamable-http
         url: https://…/mcp
         headers:
-          Authorization: !!js "process.env.DSH_MCP_<ID>_AUTHORIZATION"
+          Authorization: !!js "process.env.DSH_MCP_<binding digest>"
         failOnStartupError: false
     - id: mcp-<id2>                      # npm stdio server installed with android/ext/mcp/install
       name: '@deepseek-ai/dsh-mcp-client'

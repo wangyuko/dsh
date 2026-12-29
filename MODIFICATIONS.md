@@ -15,6 +15,11 @@
 - 新会话默认使用操作需确认。敏感设备读取按权限审批，危险设备操作和显式指定协作模型需单次授权。同步中、英、俄三种语言的设置和审批说明。
 - 增加可选协作模型和精确的模型允许名单，区分主模型与子任务指令。补充权限、模式、模型配置及模拟服务集成测试。
 
+## 0.3.12 安全维护
+
+- 加强外部分享、网页访问、凭据使用、交互审批、规则执行和归档校验。升级 npm 依赖，新增对应回归测试。
+- 保留正式应用 ID，提供独立预览 ID、快捷方式和分阶段发布流程。原生库复用 0.3.11 预览产物并校验，源码重建时增加原生扩展依赖校验。
+
 ## 修改过的上游文件
 
 以下文件均已在文件内标注修改。路径相对于仓库根目录。
@@ -98,6 +103,40 @@
 - `native/prebuilt.sh`
 - `settings.gradle.kts`
 - `tools/make-update-manifest.py`
+- `app/src/main/java/io/github/jackwener/dsh/MainActivity.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/account/AccountRepository.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/capability/CapabilityHub.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/capability/tools/BrowserTools.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/capability/tools/RuleTools.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/capability/tools/ScreenTools.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/data/Database.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/engine/EngineInstaller.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/engine/JsonRpcPeer.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/extensions/ExtensionsRepository.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/extensions/InstallSource.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/extensions/McpConfig.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/platform/Browser.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/platform/adb/LocalAdb.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/provider/ModelVerify.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/provider/Providers.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/provider/SpeechToText.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/remote/RemoteEngine.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/remote/RemoteHost.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/trigger/RuleValidation.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/trigger/TriggerHub.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/account/PlatformWebScreen.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/account/SignInRouting.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/extensions/McpTab.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/quick/QuickActivity.kt`
+- `app/src/main/java/io/github/jackwener/dsh/feature/settings/RemoteUi.kt`
+- `app/src/main/res/xml/data_extraction_rules.xml`
+- `app/src/test/java/io/github/jackwener/dsh/core/extensions/McpConfigTest.kt`
+- `app/src/test/java/io/github/jackwener/dsh/core/model/PermissionPresetTest.kt`
+- `app/src/test/java/io/github/jackwener/dsh/core/trigger/RuleValidationTest.kt`
+- `app/src/test/java/io/github/jackwener/dsh/feature/account/SignInRoutingTest.kt`
+- `gradle/wrapper/gradle-wrapper.properties`
+- `js/packages/plugin-extensions/archive.js`
+- `js/packages/plugin-extensions/sources.js`
 
 ## 未沿用的文件
 

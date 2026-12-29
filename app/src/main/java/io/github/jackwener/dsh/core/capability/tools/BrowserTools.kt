@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.capability.tools
 
 import android.annotation.SuppressLint
@@ -47,10 +48,15 @@ class BrowserTools @Inject constructor(@ApplicationContext private val context: 
     @SuppressLint("SetJavaScriptEnabled")
     private suspend fun view(): WebView = withContext(Dispatchers.Main) {
         web ?: WebView(context).apply {
+            settings.allowContentAccess = false
+            settings.allowFileAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.userAgentString = settings.userAgentString.replace("; wv", "")
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                    !WebAddress.allowed(request.url.toString())
                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) { nav.started = true }
                 override fun onPageFinished(view: WebView?, url: String?) { nav.let { if (it.started) it.done.complete(Unit) } }
             }
@@ -78,20 +84,19 @@ class BrowserTools @Inject constructor(@ApplicationContext private val context: 
     private suspend fun read(maxChars: Int = 8000): String = js(READ_JS).take(maxChars)
 
     override val tools = listOf(
-        object : Tool("browser_open", ToolGroup.Browser, Risk.read, false,
+        object : Tool("browser_open", ToolGroup.Browser, Risk.sensitive, false,
             "Open a web page in the agent's browser and return its text and numbered interactive elements.", {
                 string("url", "URL", required = true)
             }) {
             override suspend fun invoke(args: JsonObject, call: CallContext): ToolResult {
-                var url = args.reqStr("url")
-                if (!url.contains("://")) url = "https://$url"
+                val url = WebAddress.normalize(args.reqStr("url")) ?: throw InvalidArgsException("Expected an HTTP(S) website")
                 val n = newNav()
                 withContext(Dispatchers.Main) { view().loadUrl(url) }
                 val loaded = awaitLoad(n)
                 return ToolResult.text((if (loaded) "" else "(the page was still loading after 20s; content may be partial)\n") + read())
             }
         },
-        object : Tool("browser_read", ToolGroup.Browser, Risk.read, false, "Re-read the current page (text + interactive elements).", {
+        object : Tool("browser_read", ToolGroup.Browser, Risk.sensitive, false, "Re-read the current page (text + interactive elements).", {
             int("maxChars", "Default 8000")
         }) {
             override suspend fun invoke(args: JsonObject, call: CallContext) = ToolResult.text(read((args.int("maxChars") ?: 8000).coerceIn(500, 40000)))
@@ -133,7 +138,7 @@ class BrowserTools @Inject constructor(@ApplicationContext private val context: 
                 return ToolResult.text("Typed.\n" + read())
             }
         },
-        object : Tool("browser_scroll", ToolGroup.Browser, Risk.read, false, "Scroll the page.", {
+        object : Tool("browser_scroll", ToolGroup.Browser, Risk.sensitive, false, "Scroll the page.", {
             string("direction", "", required = true, enum = listOf("down", "up", "top", "bottom"))
         }) {
             override suspend fun invoke(args: JsonObject, call: CallContext): ToolResult {
@@ -145,7 +150,7 @@ class BrowserTools @Inject constructor(@ApplicationContext private val context: 
                 return ToolResult.text(read())
             }
         },
-        object : Tool("browser_back", ToolGroup.Browser, Risk.read, false, "Go back in browser history.", {}) {
+        object : Tool("browser_back", ToolGroup.Browser, Risk.sensitive, false, "Go back in browser history.", {}) {
             override suspend fun invoke(args: JsonObject, call: CallContext): ToolResult {
                 if (!withContext(Dispatchers.Main) { view().canGoBack() }) return ToolResult.error("no_history", "There is no previous page in the browser history.")
                 val n = newNav()
@@ -154,7 +159,7 @@ class BrowserTools @Inject constructor(@ApplicationContext private val context: 
                 return ToolResult.text(read())
             }
         },
-        object : Tool("browser_screenshot", ToolGroup.Browser, Risk.read, false, "Screenshot of the visible part of the page.", {}) {
+        object : Tool("browser_screenshot", ToolGroup.Browser, Risk.sensitive, false, "Screenshot of the visible part of the page.", {}) {
             override suspend fun invoke(args: JsonObject, call: CallContext): ToolResult = withContext(Dispatchers.Main) {
                 val v = view()
                 val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)

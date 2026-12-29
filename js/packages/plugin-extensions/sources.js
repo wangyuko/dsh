@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // Install sources → one spec dsh's plugin manager (pnpm) installs without git.
 //
 //   ds-bot, ds-bot@0.2.4, @scope/name@^1                → as is                     (npm, updatable)
@@ -13,7 +14,7 @@
 //   git+ssh://, git@…, ssh://, git://                    → needs-git
 // Result: { spec, kind, display, updatable, repo?, note? }. Failures throw SourceError(code, params).
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative } from 'node:path'
 import { ArchiveError, commonTop, packageRoot, readArchive, subtree, writeTgz } from './archive.js'
 import { linkFailure, triedText } from './errors.js'
@@ -86,9 +87,14 @@ function stage(entries, staging, label) {
   const tgz = writeTgz(kept)
   mkdirSync(staging, { recursive: true })
   const digest = createHash('sha256').update(tgz).digest('hex').slice(0, 12)
-  const safe = manifest.name.replace(/^@/, '').replace(/\//g, '-')
-  const file = join(staging, `${safe}-${manifest.version ?? '0.0.0'}-${digest}.tgz`)
-  writeFileSync(file, tgz)
+  const safe = manifest.name.replace(/^@/, '').replace(/[^a-zA-Z0-9_.-]/g, '-').slice(0, 100)
+  const version = manifest.version ?? '0.0.0'
+  if (typeof version !== 'string' || !/^[a-zA-Z0-9_.+-]{1,96}$/.test(version)) throw new SourceError('bad-archive')
+  const file = join(staging, [safe, version, digest].join('-') + '.tgz')
+  // Reuse only an identical regular file. Do not follow a pre-existing link when writing.
+  try { writeFileSync(file, tgz, { flag: 'wx' }) } catch (e) {
+    if (e.code !== 'EEXIST' || !lstatSync(file).isFile() || !readFileSync(file).equals(tgz)) throw e
+  }
   return { file, manifest, label }
 }
 

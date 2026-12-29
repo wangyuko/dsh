@@ -474,7 +474,9 @@ export function apply(ctx, config = {}) {
     // requires its own interactive approval, independent of file permissions.
     const explicitRoute = exec.name === 'subagent' && (exec.arguments?.provider !== undefined || exec.arguments?.model !== undefined)
     if (explicitRoute && (decision?.kind === 'allow' || decision?.kind === 'ask')) {
-      if (unattended || exec.agent?.session?.header?.parentSession !== undefined || !exec.agent)
+      if (!ctx.get('approval')?.request || !exec.agent?.session?.id)
+        return { kind: 'deny', reason: 'An interactive approval channel is required for a separate model.' }
+      if (unattended || exec.agent.session.header?.parentSession !== undefined)
         return { kind: 'deny', reason: 'Only an interactive root conversation may choose a child model. Report this limitation.' }
       // Check before displaying a card. The upstream tool checks again at launch.
       const { provider, model } = exec.arguments

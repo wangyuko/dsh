@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.data
 
 import android.content.Context
@@ -144,6 +145,9 @@ interface SessionDao {
 
 @Dao
 interface RuleDao {
+    @Query("UPDATE rules SET lastFiredAt = :time WHERE id = :id AND enabled = 1 AND specJson = :spec")
+    suspend fun markFired(id: Long, spec: String, time: Long): Int
+
     @Query("SELECT * FROM rules ORDER BY createdAt DESC")
     fun observe(): Flow<List<RuleEntity>>
     @Query("SELECT * FROM rules")

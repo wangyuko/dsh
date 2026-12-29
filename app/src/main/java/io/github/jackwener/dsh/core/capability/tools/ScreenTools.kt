@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.capability.tools
 
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
@@ -371,7 +372,7 @@ class ScreenTools @Inject constructor(
     }
 
     override val tools = listOf(
-        object : ScreenTool("screen_read", Risk.read, true,
+        object : ScreenTool("screen_read", Risk.sensitive, true,
             "Read what is on screen as a list of UI elements: [e12] Type \"text\" #resource-id {flags} @x,y (center, in screen pixels). " +
                 "Ids stay the same across reads while the element is unchanged; use them with screen_tap/screen_type/screen_scroll. " +
                 "When the tree has little text (custom-drawn apps, games) recognized text lines [t1]… are added, tappable the same way. " +
@@ -389,7 +390,7 @@ class ScreenTools @Inject constructor(
                 return ToolResult.text(text).withOutcome(if (unchanged) ActionOutcome.ReadUnchanged else ActionOutcome.ReadChanged, r.frame.fingerprint)
             }
         },
-        object : ScreenTool("screen_capture", Risk.read, true,
+        object : ScreenTool("screen_capture", Risk.sensitive, true,
             "Screenshot of the screen as an image. Use only when screen_read is not enough (images, canvas, games). " +
                 "The image is downscaled; the caption gives the factor to convert image pixels to the screen pixels that screen_tap/screen_swipe take.", {}) {
             override suspend fun run(args: JsonObject, call: CallContext, t: ScreenTarget): ToolResult {
@@ -602,7 +603,7 @@ class ScreenTools @Inject constructor(
                 return after(call, t, r.frame, done, watch)
             }
         },
-        object : ScreenTool("screen_wait", Risk.read, true,
+        object : ScreenTool("screen_wait", Risk.sensitive, true,
             "Wait until an element with this text appears (or disappears with gone=true), or until an app is in front, instead of sleeping and polling. " +
                 "Returns the screen when the condition holds or after the timeout.", {
                 string("text", "Visible text/description to wait for")

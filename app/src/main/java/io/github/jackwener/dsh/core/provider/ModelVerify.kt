@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.provider
 
 import kotlinx.serialization.json.Json
@@ -271,6 +272,7 @@ fun probeToolCall(baseUrl: String, key: String?, model: String, forceTool: Boole
     val (url, body) = probeRequest(baseUrl, model, forceTool, api)
     val c = URL(url).openConnection() as HttpURLConnection
     try {
+        c.instanceFollowRedirects = false
         c.connectTimeout = connectTimeoutMs; c.readTimeout = readTimeoutMs
         c.requestMethod = "POST"; c.doOutput = true
         c.setRequestProperty("content-type", "application/json")

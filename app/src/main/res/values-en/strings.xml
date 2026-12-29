@@ -1132,4 +1132,6 @@
     <string name="image_remote">The image is on the remote computer (%1$s) and can’t be shown on the phone</string>
     <string name="image_saved">Saved to %1$s</string>
     <string name="image_save_failed">Could not save the image</string>
+    <string name="shared_extension_review">Another app requested an extension import. Continuing reads the file or contacts the shared address. Continue only for a trusted source.</string>
+    <string name="shared_extension_failed">Could not read the share. The file limit is 64 MiB.</string>
 </resources>

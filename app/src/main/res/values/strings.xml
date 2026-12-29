@@ -1132,4 +1132,6 @@
     <string name="image_remote">图片在远程电脑上（%1$s），手机无法显示</string>
     <string name="image_saved">已保存到 %1$s</string>
     <string name="image_save_failed">图片保存失败</string>
+    <string name="shared_extension_review">外部应用请求导入扩展。确认后会读取文件或访问分享的地址。请仅继续处理可信来源。</string>
+    <string name="shared_extension_failed">无法读取分享内容，文件上限为 64 MiB。</string>
 </resources>

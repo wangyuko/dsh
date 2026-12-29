@@ -30,8 +30,8 @@ android {
         buildConfigField("String", "RELEASE_REPO", "\"$releaseRepo\"")
         minSdk = 29
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.3.11"
+        versionCode = 30
+        versionName = "0.3.12"
         ndk { abiFilters += "arm64-v8a" }
         // Bundled official Shizuku APK (in-app install/update); pinned in tools/fetch-shizuku.sh.
         buildConfigField("String", "SHIZUKU_VERSION", "\"${shizukuPin("VERSION")}\"")
@@ -55,8 +55,11 @@ android {
             enableV3Signing = true
         }
     }
+    val preview = providers.gradleProperty("dsh.preview").orNull == "true"
+    if (preview) sourceSets["release"].res.srcDir("src/preview/res")
     buildTypes {
         release {
+            if (preview) applicationIdSuffix = ".preview0312"
             // R8 stays off until a minified build has been verified on a device.
             isMinifyEnabled = false
             isShrinkResources = false

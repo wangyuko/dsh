@@ -143,3 +143,16 @@ test('explicit child routes require a fresh interactive approval, inherited task
   assert.equal(requests.length, 1)
   assert.match(requests[0].reason, /test\/reviewer/)
 })
+
+test('a separate model is denied without a live approval service', async () => {
+  const agent = { session: { id: 'root', header: {} } }
+  const route = { provider: 'test', model: 'reviewer' }
+  const { ctx, listeners } = fakeContext({
+    agents: { list: () => [agent] },
+    subagentModelSelection: { allowedRoutes: () => [route] },
+  })
+  apply(ctx)
+  const pre = listeners.get('tools/pre-execute')[0]
+  const outcome = await pre({ name: 'subagent', agent, arguments: route }, async () => ({ kind: 'allow' }))
+  assert.equal(outcome.kind, 'deny')
+})

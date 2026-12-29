@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.provider
 
 import kotlinx.serialization.json.Json
@@ -106,6 +107,7 @@ object SpeechToText {
         val c = try { URL(normalizeBaseUrl(baseUrl) + "/audio/transcriptions").openConnection() as HttpURLConnection }
             catch (t: Throwable) { throw TranscribeException(Failure.Network(t.message ?: t.javaClass.simpleName)) }
         try {
+            c.instanceFollowRedirects = false
             c.requestMethod = "POST"
             c.connectTimeout = connectTimeoutMs
             c.readTimeout = readTimeoutMs

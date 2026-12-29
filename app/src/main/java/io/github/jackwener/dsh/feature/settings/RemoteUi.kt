@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.feature.settings
 
 import android.content.Context
@@ -122,11 +123,11 @@ class RemoteViewModel @Inject constructor(
     /** Connect, start dsh and `initialize` with the draft (stored secrets fill empty fields); nothing is saved. */
     suspend fun test(id: String, d: RemoteDraft, existing: RemoteHost?): RemoteTest {
         val h = host(id, d)
-        val stored = existing ?: h
+        val stored = existing?.takeIf { it.sameLogin(h.host, h.port, h.user) }
         val target = SshTarget(h.host, h.port, h.user,
-            password = if (h.auth == RemoteAuth.Password) d.password.ifEmpty { store.secret(stored, RemoteHost.Secret.Password) } else null,
-            privateKey = if (h.auth == RemoteAuth.Key) d.privateKey.ifBlank { store.secret(stored, RemoteHost.Secret.Key) } else null,
-            passphrase = if (h.auth == RemoteAuth.Key) d.passphrase.ifEmpty { if (d.privateKey.isNotBlank()) null else store.secret(stored, RemoteHost.Secret.Passphrase) } else null,
+            password = if (h.auth == RemoteAuth.Password) d.password.ifEmpty { stored?.let { store.secret(it, RemoteHost.Secret.Password) } } else null,
+            privateKey = if (h.auth == RemoteAuth.Key) d.privateKey.ifBlank { stored?.let { store.secret(it, RemoteHost.Secret.Key) } } else null,
+            passphrase = if (h.auth == RemoteAuth.Key) d.passphrase.ifEmpty { if (d.privateKey.isNotBlank()) null else stored?.let { store.secret(it, RemoteHost.Secret.Passphrase) } } else null,
             trustedHostKey = h.hostKey)
         val launch = store.testLaunch(h, d.env)
         return try {
@@ -259,10 +260,11 @@ fun RemoteHostPage(vm: RemoteViewModel, hostId: String?, onDone: () -> Unit) {
     var command by rememberSaveable { mutableStateOf(existing?.dshCommand ?: RemoteHost.DEFAULT_COMMAND) }
     var provider by rememberSaveable { mutableStateOf(existing?.provider ?: RemoteHost.DEFAULT_PROVIDER) }
     var model by rememberSaveable { mutableStateOf(existing?.model ?: DEFAULT_DEEPSEEK_MODEL) }
-    var share by rememberSaveable { mutableStateOf(existing?.shareApiKey ?: true) }
+    var share by rememberSaveable { mutableStateOf(existing?.shareApiKey ?: false) }
     var env by remember { mutableStateOf("") }
-    LaunchedEffect(existing?.id) {
-        if (existing != null) env = withContext(Dispatchers.IO) { vm.storedEnv(existing) }
+    val sameLogin = existing?.takeIf { it.sameLogin(host, port.toIntOrNull(), user) }
+    LaunchedEffect(sameLogin?.id) {
+        if (sameLogin != null) env = withContext(Dispatchers.IO) { vm.storedEnv(sameLogin) }
     }
     var hostKey by rememberSaveable { mutableStateOf(existing?.hostKey) }
     var fingerprint by rememberSaveable { mutableStateOf(existing?.hostKeyFingerprint) }
@@ -270,22 +272,24 @@ fun RemoteHostPage(vm: RemoteViewModel, hostId: String?, onDone: () -> Unit) {
     var testJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val clearTest = { testJob?.cancel(); testJob = null; test = null }
+    val resetSecrets = { password = ""; privateKey = ""; passphrase = ""; env = ""; share = false }
     // A different address is a different server: its key starts untrusted (no false "changed" alarm).
     val onAddressChange = { prevHost: String, prevPort: String, nextHost: String, nextPort: String ->
         if (RemoteAddress.normalize(prevHost) != RemoteAddress.normalize(nextHost) || prevPort != nextPort) {
+            resetSecrets()
             val same = existing != null && RemoteAddress.normalize(nextHost) == RemoteAddress.normalize(existing.host) && nextPort == existing.port.toString()
             hostKey = existing?.hostKey?.takeIf { same }; fingerprint = existing?.hostKeyFingerprint?.takeIf { same }
         }
     }
     val draft = { RemoteDraft(name, host, port, user, auth, password, privateKey, passphrase, workdir, command, provider, model, share, env, hostKey, fingerprint) }
-    val problem = vm.invalid(draft(), existing)
+    val problem = vm.invalid(draft(), sameLogin)
     val runTest = {
         testJob?.cancel()
         val d = draft()
         test = RemoteTest.Running
         var job: kotlinx.coroutines.Job? = null
         job = scope.launch {
-            val result = vm.test(id, d, existing)
+            val result = vm.test(id, d, sameLogin)
             if (testJob === job) test = result
         }
         testJob = job
@@ -294,9 +298,9 @@ fun RemoteHostPage(vm: RemoteViewModel, hostId: String?, onDone: () -> Unit) {
         uri?.let { scope.launch { vm.readKey(it)?.let { k -> privateKey = k; clearTest() } } }
     }
     val storedNote = stringResource(R.string.remote_secret_stored)
-    val hasStoredPassword = remember(existing?.id) { existing != null && vm.hasSecret(existing, RemoteHost.Secret.Password) }
-    val hasStoredKey = remember(existing?.id) { existing != null && vm.hasSecret(existing, RemoteHost.Secret.Key) }
-    val hasStoredPassphrase = remember(existing?.id) { existing != null && vm.hasSecret(existing, RemoteHost.Secret.Passphrase) }
+    val hasStoredPassword = remember(sameLogin?.id) { sameLogin != null && vm.hasSecret(sameLogin, RemoteHost.Secret.Password) }
+    val hasStoredKey = remember(sameLogin?.id) { sameLogin != null && vm.hasSecret(sameLogin, RemoteHost.Secret.Key) }
+    val hasStoredPassphrase = remember(sameLogin?.id) { sameLogin != null && vm.hasSecret(sameLogin, RemoteHost.Secret.Passphrase) }
 
     Spacer(Modifier.height(8.dp))
     SettingsCard {
@@ -307,7 +311,7 @@ fun RemoteHostPage(vm: RemoteViewModel, hostId: String?, onDone: () -> Unit) {
         SettingsRow(stringResource(R.string.remote_port), null, stacked = true) {
             DInput(port, { val prev = port; port = it.filter(Char::isDigit).take(5); onAddressChange(host, prev, host, port); clearTest() }, keyboardType = KeyboardType.Number)
         }
-        SettingsRow(stringResource(R.string.remote_user), null, stacked = true) { DInput(user, { user = it.trim(); clearTest() }, placeholder = "me") }
+        SettingsRow(stringResource(R.string.remote_user), null, stacked = true) { DInput(user, { if (user != it.trim()) resetSecrets(); user = it.trim(); clearTest() }, placeholder = "me") }
         SettingsRow(stringResource(R.string.remote_auth), null, stacked = true) {
             Segmented(listOf(stringResource(R.string.remote_auth_password), stringResource(R.string.remote_auth_key)), auth.ordinal, { auth = RemoteAuth.entries[it]; clearTest() })
         }

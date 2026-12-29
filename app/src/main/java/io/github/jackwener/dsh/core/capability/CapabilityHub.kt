@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.capability
 
 import android.content.Context
@@ -202,8 +203,8 @@ class CapabilityHub @Inject constructor(
             "The '${tool.descriptor.group}' tools are not available in this conversation's mode; nothing was done. Tell the user it needs a conversation in another mode.")
         val ruleId = ruleIdOfSession(sessionId)
         if (ruleId != null) {
-            val spec = rules.get(ruleId)?.let { e -> runCatching { RpcJson.decodeFromString(RuleSpec.serializer(), e.specJson) }.getOrNull() }
-            if (spec == null || name !in spec.allowedTools) return ToolResult.error("not_authorized",
+            val spec = rules.get(ruleId)?.takeIf { it.enabled }?.let { e -> runCatching { RpcJson.decodeFromString(RuleSpec.serializer(), e.specJson) }.getOrNull() }
+            if (spec == null || name !in spec.allowedTools || name in io.github.jackwener.dsh.core.model.RULE_CHANGES) return ToolResult.error("not_authorized",
                 "tool_not_authorized: '$name' is not in this automation's approved tool list.")
         }
         val unattended = ruleId != null

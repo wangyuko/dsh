@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.extensions
 
 import java.net.URI
@@ -49,6 +50,16 @@ object InstallSource {
     private val RANGE = Regex("^[A-Za-z0-9.^~<>=*|x+\\- ]+$")
     private val COMMAND = Regex("^(?:npx\\s+(?:-y\\s+)?|npm\\s+(?:i|install|add)\\s+|pnpm\\s+(?:add|i|install)\\s+|yarn\\s+add\\s+|dsh\\s+plugin\\s+(?:--profile\\s+\\S+\\s+)?(?:add|install)\\s+)(?:-[-\\w]+\\s+)*")
     private val NPM_HOSTS = setOf("www.npmjs.com", "npmjs.com", "npmmirror.com", "www.npmmirror.com", "npm.im")
+
+    /** File imports must arrive via the system's URI grant, never a path supplied in text. */
+    fun sharedTextAllowed(raw: String?): Boolean {
+        val text = raw?.trim() ?: return false
+        if (text.length !in 1..65536) return false
+        if (text.startsWith("{")) return true
+        if (text.startsWith("https://", true) || text.startsWith("http://", true))
+            return io.github.jackwener.dsh.core.capability.tools.WebAddress.allowed(text)
+        return npmSpec(text) != null || text.startsWith("github.com/") || text.startsWith("github:")
+    }
 
     fun classify(raw: String): InstallInput {
         val text = raw.trim().removeSurrounding("`").removeSurrounding("\"").removeSurrounding("'").trim()

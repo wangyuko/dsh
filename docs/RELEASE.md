@@ -3,6 +3,10 @@
 
 首次提交仅分发源码。应用 ID 为 `app.dsh.harness`，与上游及早期本地测试包不同。请单独安装，不支持覆盖升级。切换前先备份需要的用户数据。
 
+## 0.3.12 预览版
+
+本次只分发独立包名的预览版。详见 [版本说明](PREVIEW-0.3.12.md)。使用 -Pdsh.preview=true 构建 release 变体。对 security/review-0.3.12 的推送运行候选工作流，含测试、经过校验的原生库、未签名候选包。合并后在 main 上手动运行 Publish verified preview 并指定候选运行编号，或由维护者从 main 建立 release/preview-0.3.12-<候选运行编号> 分支。发布工作流检查成功记录、合并父提交和目录树，再签名并预发布。不得为同一个身份重复生成不同签名。正式包仍应使用下文的持久离线签名和独立备份。
+
 ## 构建与签名
 
 1. 按 [README](../README.md) 准备原生库与引擎，执行测试和 `python3 tools/check-distribution.py`。核对 [修改记录](../MODIFICATIONS.md)、[组件声明](../THIRD_PARTY.md) 和 APK 实际携带的依赖、资源及对应许可。

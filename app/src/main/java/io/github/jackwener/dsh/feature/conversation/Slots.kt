@@ -118,7 +118,7 @@ fun ApprovalCard(a: PendingApproval, onAnswer: (ApprovalOutcome) -> Unit) {
             else if (a.risk == Risk.sensitive) Tag(stringResource(R.string.risk_sensitive), Tone.Warn)
         }
         if (!summary.isNullOrBlank()) Text(summary, style = DshType.xs13, color = c.labelSecondary)
-        if (!a.arguments.isNullOrBlank() && a.arguments != "{}") Text(prettyJson(a.arguments).take(1500), style = DshType.mono13, color = c.labelTertiary)
+        if (!a.arguments.isNullOrBlank() && a.arguments != "{}") Text(if (a.toolName == "subagent") prettyJson(a.arguments) else prettyJson(a.arguments).take(1500), style = DshType.mono13, color = c.labelTertiary)
         if (a.risk == Risk.dangerous) Text(stringResource(R.string.approval_dangerous_note), style = DshType.xs13, color = c.labelSecondary)
     }) {
         DButton(stringResource(R.string.reject), { answered = true; onAnswer(ApprovalOutcome.Reject) }, variant = BtnVariant.Outline, enabled = !answered)

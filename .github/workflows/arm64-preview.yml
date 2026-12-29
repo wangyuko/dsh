@@ -1,37 +1,49 @@
-name: ARM64 preview
+name: Verify ARM64 candidate
 on:
   push:
-    branches: [fix/safe-model-collaboration]
-    paths: [.github/workflows/arm64-preview.yml]
+    branches: [security/review-0.3.12]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  build:
+  candidate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
           distribution: temurin
           java-version: '21'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 24.22.3
-      - run: |
-          python3 tools/check-distribution.py
-          node --test js/test/{package-files,link-fallback,mode,prompt,guard-ask,hardline,engine-models,session-model}.test.mjs
-          js/build-engine.sh
-          node --test js/test/sdk-requests.test.mjs
-      - timeout-minutes: 30
+          package-manager-cache: false
+      - name: Check distribution and production dependencies
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "ndk;29.0.14206865"
+          python3 tools/check-distribution.py
+          npm ci --prefix js/engine --ignore-scripts --omit=dev --no-audit --no-fund
+          npm audit --prefix js/engine --omit=dev --audit-level=high
+          js/build-engine.sh
+      - name: Test packaged engine and device bridges
+        run: |
+          export DSH_STAGE_NM="$PWD/toolchains/out/engine-build/stage/node_modules"
+          node js/test/attachment-dir-sync.test.mjs "$DSH_STAGE_NM/@deepseek-ai/dsh-attachment-local/lib/index.js"
+          mapfile -t suites < <(find js/test -maxdepth 1 -name '*.test.mjs' ! -name 'attachment-dir-sync.test.mjs' | sort)
+          node --test --test-concurrency=2 "${suites[@]}"
+          E2E_PHASES=A,C,F node js/test/host-e2e.mjs > "$RUNNER_TEMP/e2e.log"
+          tail -1 "$RUNNER_TEMP/e2e.log"
+      - name: Prepare verified ARM64 inputs
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "build-tools;36.0.0"
+          bash tools/preview-native.sh
+      - name: Android tests including local SSH and release assembly
+        run: |
           export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
           tmp="$RUNNER_TEMP/dsh-remote"
           mkdir -m 700 "$tmp"
-          npm ci --prefix js/engine --ignore-scripts --omit=dev --no-audit --no-fund
           ssh-keygen -q -t ed25519 -N '' -f "$tmp/host"
           ssh-keygen -q -t ed25519 -N '' -f "$tmp/client"
           sudo mkdir -p /run/sshd
@@ -39,7 +51,7 @@ jobs:
           /usr/sbin/sshd -f "$tmp/sshd_config"
           trap 'kill "$(cat "$tmp/pid")"' EXIT
           export DSH_REMOTE_E2E_PORT=22622 DSH_REMOTE_E2E_USER="$USER" DSH_REMOTE_E2E_KEY="$tmp/client" DSH_REMOTE_E2E_DSH="$PWD/js/engine/node_modules/.bin/dsh" DSH_REMOTE_E2E_HOME="$tmp/home"
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease -Pdsh.preview=true --no-daemon
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           suites = [ET.parse(f).getroot() for f in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')]
@@ -47,51 +59,19 @@ jobs:
           print(totals)
           assert totals['tests'] and not any(totals[k] for k in ['skipped','failures','errors'])
           PY
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y clang-19 llvm-19 lld-19 ninja-build
-          export PATH="/usr/lib/llvm-19/bin:$PATH" WORK="$PWD/toolchains" NDK="$ANDROID_HOME/ndk/29.0.14206865"
-          native/build.sh
-          bash tools/stage-android-libs.sh
-          ./gradlew :app:assembleRelease --no-daemon
-      - name: Sign once with an isolated preview certificate
+      - name: Check unsigned output
         run: |
-          export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
-          export PASS="$(openssl rand -hex 32)"
-          key="$RUNNER_TEMP/preview.p12"
-          trap 'rm -f "$key"' EXIT
-          keytool -genkeypair -keystore "$key" -alias preview -storepass:env PASS -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=DSH one-time preview"
-          apk=DSH-0.3.11-arm64.apk
-          apksigner sign --ks "$key" --ks-pass env:PASS --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
-          apksigner verify --verbose --print-certs "$apk" | tee certificate.txt
-          unzip -tq "$apk"
-          aapt dump badging "$apk" > badging.txt
-          grep "^package: name='app.dsh.harness' versionCode='29' versionName='0.3.11'" badging.txt
-          grep -Fx "native-code: 'arm64-v8a'" badging.txt
-          unzip -Z1 "$apk" | grep -Fx lib/arm64-v8a/libnode.so
-          sha256sum "$apk" > "$apk.sha256"
-          zip notices.zip LICENSE NOTICE MODIFICATIONS.md THIRD_PARTY.md app/src/main/assets/licenses/*
-      - uses: actions/upload-artifact@v4
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          bash tools/check-preview.sh "$apk"
+          cp "$apk" candidate.apk
+          sha256sum candidate.apk > candidate.sha256
+          zip -q notices.zip LICENSE NOTICE MODIFICATIONS.md THIRD_PARTY.md app/src/main/assets/licenses/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: arm64-preview
+          name: candidate
+          retention-days: 10
+          if-no-files-found: error
           path: |
-            DSH-*.apk
-            DSH-*.sha256
-            certificate.txt
+            candidate.apk
+            candidate.sha256
             notices.zip
-  publish:
-    needs: build
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: arm64-preview
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha256sum -c *.sha256
-          echo 'Android 10+ ARM64 · app.dsh.harness 0.3.11 (29) · 一次性独立预发布签名，后续不同签名无法覆盖安装，请备份数据。未做真机验证。' > notes
-          cat certificate.txt *.sha256 >> notes
-          gh release create "v0.3.11-preview.$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --notes-file notes *.apk *.sha256 notices.zip certificate.txt

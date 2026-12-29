@@ -32,7 +32,10 @@ enum class PermissionPreset(val id: String) {
     }
 }
 
-private val ALWAYS_CONFIRM = setOf("subagent", "sms_send", "notification_reply", "file_delete", "setting_put")
+internal val RULE_CHANGES = setOf("rule_create", "rule_update", "rule_delete")
+
+private val ALWAYS_CONFIRM = setOf("subagent", "sms_send", "notification_reply", "file_delete", "setting_put",
+    "adb_shell", "termux_run") + RULE_CHANGES
 internal enum class ApprovalPolicy { Reject, Allow, AskOnce, Ask }
 
 const val AUTO_SESSION_PREFIX = "auto_"

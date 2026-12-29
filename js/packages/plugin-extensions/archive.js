@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // Just enough archive handling for plugin and skill sources, on node:zlib only:
 //  - readTar(gzipped bytes) → entries (ustar + GNU long names + pax path), for GitHub codeload tarballs;
 //  - readZip(bytes) → entries (stored / deflated), for .zip / .skill files and GitHub zipballs;
@@ -24,6 +25,7 @@ const oct = (buf, start, len) => parseInt(str(buf, start, len).trim() || '0', 8)
 /** Entries of a (gzipped) tar archive. */
 export function readTar(bytes, { maxBytes = 200 * 1024 * 1024 } = {}) {
   const buf = bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes, { maxOutputLength: maxBytes }) : bytes
+  if (buf.length > maxBytes) throw new ArchiveError('archive too large')
   const out = []
   let offset = 0
   let longName
@@ -36,6 +38,7 @@ export function readTar(bytes, { maxBytes = 200 * 1024 * 1024 } = {}) {
     const prefix = str(header, 345, 155)
     let name = longName ?? paxPath ?? (prefix ? `${prefix}/${str(header, 0, 100)}` : str(header, 0, 100))
     const dataStart = offset + 512
+    if (!Number.isSafeInteger(size) || size < 0 || size > buf.length - dataStart) throw new ArchiveError('invalid tar size')
     const data = buf.subarray(dataStart, dataStart + size)
     offset = dataStart + Math.ceil(size / 512) * 512
     if (type === 'L') { longName = data.toString('utf8').replace(/\0+$/, ''); continue }
@@ -82,13 +85,15 @@ export function readZip(bytes, { maxBytes = 200 * 1024 * 1024 } = {}) {
     if (unixMode === 0o120000) continue // symlink
     if (buf.readUInt32LE(local) !== 0x04034b50) throw new ArchiveError('corrupt zip entry')
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28)
+    if (start + compressed > buf.length || (method === 0 && compressed !== size)) throw new ArchiveError('invalid zip size')
     const raw = buf.subarray(start, start + compressed)
     total += size
     if (total > maxBytes) throw new ArchiveError('archive too large')
     let data
     if (method === 0) data = Buffer.from(raw)
-    else if (method === 8) data = inflateRawSync(raw, { maxOutputLength: maxBytes })
+    else if (method === 8) data = inflateRawSync(raw, { maxOutputLength: Math.max(1, size) })
     else throw new ArchiveError(`unsupported zip compression ${method}`)
+    if (data.length !== size) throw new ArchiveError('invalid expanded size')
     out.push({ path: safePath(name), data, mode: ((external >>> 16) & 0o777) || 0o644 })
   }
   return out

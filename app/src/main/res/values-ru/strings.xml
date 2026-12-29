@@ -1130,4 +1130,6 @@
     <string name="image_remote">Изображение находится на удалённом компьютере (%1$s), на телефоне его не показать</string>
     <string name="image_saved">Сохранено в %1$s</string>
     <string name="image_save_failed">Не удалось сохранить изображение</string>
+    <string name="shared_extension_review">Другое приложение предлагает импорт расширения. Продолжайте только для доверенного источника. Будет прочитан файл или открыт переданный адрес.</string>
+    <string name="shared_extension_failed">Не удалось прочитать файл. Предел размера 64 МиБ.</string>
 </resources>

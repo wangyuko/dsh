@@ -1,6 +1,8 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh
 
 import android.content.Intent
+import io.github.jackwener.dsh.core.platform.acceptsSharedContent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -159,14 +161,24 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleExtensionShare(intent: Intent?) {
         if (intent?.component?.className?.endsWith(".ExtensionInstall") != true) return
+        if (intent.action !in setOf(Intent.ACTION_SEND, Intent.ACTION_VIEW)) return
         @Suppress("DEPRECATION")
-        val stream = (intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)) ?: intent.data?.takeIf { it.scheme == "content" || it.scheme == "file" }
+        val stream = runCatching { intent.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? android.net.Uri }
+            .getOrNull() ?: intent.data
+        if (stream != null && !acceptsSharedContent(stream)) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
-        if (stream == null && text.isNullOrEmpty()) return
-        lifecycleScope.launch {
-            val input = if (stream != null) runCatching { extensions.stage(stream).path }.getOrNull() else text
-            if (input != null) { extensions.pendingInput.value = input; pendingSection = SettingsSection.Extensions.name }
-        }
+        if (stream == null && !io.github.jackwener.dsh.core.extensions.InstallSource.sharedTextAllowed(text)) return
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.ext_share_label)
+            .setMessage(R.string.shared_extension_review)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                lifecycleScope.launch {
+                    val input = if (stream != null) runCatching { extensions.stage(stream).path }.getOrNull() else text
+                    if (input != null) { extensions.pendingInput.value = input; pendingSection = SettingsSection.Extensions.name }
+                    else Toast.makeText(this@MainActivity, R.string.shared_extension_failed, Toast.LENGTH_LONG).show()
+                }
+            }.show()
     }
 
     /**

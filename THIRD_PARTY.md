@@ -18,3 +18,10 @@
 远程连接还使用 Apache MINA SSHD（Apache 2.0）及 EdDSA-Java（CC0）。完整依赖版本请查看 [Gradle 目录](gradle/libs.versions.toml)、[Android 模块](app/build.gradle.kts) 和 [npm 锁文件](js/engine/package-lock.json)。上游第三方说明覆盖上游工作区，文中的相对链接基于其源码树，具体打包范围以实际构建结果为准。
 
 此清单用于源码分发。重新分发 APK、原生库或引擎包时，应另行核对该版本实际打入的依赖、字体、资源与许可证，随附适用的声明。构建脚本会把本项目收录的声明作为 Android assets 一同打包。
+
+### 0.3.12 依赖调整
+
+- MCP TypeScript SDK client、core、server 2.3.0 的[许可与过渡说明](app/src/main/assets/licenses/MCP-SDK.txt)。
+- tar 8.2.3 的 [Blue Oak Model License](app/src/main/assets/licenses/node-tar.md)。
+- fflate 0.8.4 的 [MIT 许可](app/src/main/assets/licenses/fflate.txt)。
+- ARM64 运行库来自本仓库已发布的 0.3.11 预览构建，来源和校验值见 tools/preview-native.sh。Node 和原生扩展的许可仍适用。

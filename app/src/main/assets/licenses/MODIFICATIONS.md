@@ -20,10 +20,17 @@
 - 加强外部分享、网页访问、凭据使用、交互审批、规则执行和归档校验。升级 npm 依赖，新增对应回归测试。
 - 保留正式应用 ID，提供独立预览 ID、快捷方式和分阶段发布流程。将 Node.js 从 24.22.3 更新至 24.24.0，从源码重建并校验原生扩展依赖。
 
+## 0.3.13 稳定发行渠道
+
+- 独立稳定安装身份，按应用包名设置回调和快捷方式。更新要求当前签名证书一致。
+- 移除一次性预览签名发布流程。CI 只提供经过测试的未签名候选包，正式发布由密钥持有人在本地确认。
+
 ## 修改过的上游文件
 
 以下文件均已在文件内标注修改。路径相对于仓库根目录。
 
+- `app/src/test/java/io/github/jackwener/dsh/core/update/ApkCheckTest.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/update/ApkCheck.kt`
 - `.gitignore`
 - `README.md`
 - `SECURITY.md`

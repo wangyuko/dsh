@@ -12,7 +12,7 @@
         android:shortcutLongLabel="@string/shortcut_new_long">
         <intent
             android:action="io.github.jackwener.dsh.shortcut.NEW_SESSION"
-            android:targetPackage="app.dsh.harness.preview0312"
+            android:targetPackage="app.dsh.harness.stable.debug"
             android:targetClass="io.github.jackwener.dsh.feature.quick.ShortcutActivity" />
     </shortcut>
     <shortcut
@@ -23,7 +23,7 @@
         android:shortcutLongLabel="@string/shortcut_voice_long">
         <intent
             android:action="io.github.jackwener.dsh.shortcut.VOICE"
-            android:targetPackage="app.dsh.harness.preview0312"
+            android:targetPackage="app.dsh.harness.stable.debug"
             android:targetClass="io.github.jackwener.dsh.feature.quick.ShortcutActivity" />
     </shortcut>
     <shortcut
@@ -34,7 +34,7 @@
         android:shortcutLongLabel="@string/shortcut_screen_long">
         <intent
             android:action="io.github.jackwener.dsh.shortcut.SEND_SCREEN"
-            android:targetPackage="app.dsh.harness.preview0312"
+            android:targetPackage="app.dsh.harness.stable.debug"
             android:targetClass="io.github.jackwener.dsh.feature.quick.ShortcutActivity" />
     </shortcut>
 </shortcuts>

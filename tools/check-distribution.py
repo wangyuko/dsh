@@ -9,7 +9,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 licenses = root / "app/src/main/assets/licenses"
-package = "app.dsh.harness"
+package = "app.dsh.harness.stable"
 
 
 def require(ok, message):
@@ -51,19 +51,25 @@ require(version in read("NOTICE"), "update engine attribution")
 gradle = read("app/build.gradle.kts")
 require(f'applicationId = "{package}"' in gradle, "application ID")
 require('gradleProperty("dsh.releaseRepo").orNull.orEmpty()' in gradle, "update defaults")
-require('signingConfigs.getByName("debug")' not in gradle, "release signing fallback")
+require("signingConfig = null" in gradle and "signingConfigs" not in gradle, "unsigned releases only")
+require('android:scheme="${applicationId}"' in read("app/src/main/AndroidManifest.xml"), "login callback identity")
 require(f'PACKAGE = "{package}"' in read("tools/make-update-manifest.py"), "update package")
 require('GH_REPO="${GH_REPO:-}"' in read("native/prebuilt.sh"), "native release defaults")
 shortcuts = ET.parse(root / "app/src/main/res/xml/shortcuts.xml")
 targets = [i.get("{http://schemas.android.com/apk/res/android}targetPackage")
            for i in shortcuts.iter("intent")]
 require(targets and set(targets) == {package}, "shortcut packages")
-preview = read("app/src/preview/res/xml/shortcuts.xml")
-require(preview == read("app/src/main/res/xml/shortcuts.xml").replace(package, package + ".preview0312"), "preview shortcut targets")
-require('applicationIdSuffix = ".preview0312"' in gradle, "preview package")
+debug_shortcuts = read("app/src/debug/res/xml/shortcuts.xml")
+require(debug_shortcuts == read("app/src/main/res/xml/shortcuts.xml").replace(package, package + ".debug"), "debug shortcut targets")
+require('applicationIdSuffix = ".debug"' in gradle, "debug package")
+pin = read("release/signer.sha256").strip()
+require(pin == "UNCONFIGURED" or re.fullmatch("[0-9a-f]{64}", pin), "public certificate pin")
+workflow = read(".github/workflows/stable-candidate.yml")
+require("contents: read" in workflow and "write" not in workflow and "secrets." not in workflow
+        and "dsh.releaseRepo=wangyuko/dsh" in workflow and "gh release" not in workflow, "read-only candidate")
 if (root / "update/latest.json").exists():
     manifest = load("update/latest.json")
-    require(manifest["packageName"] == package and
+    require(manifest["packageName"] == package and manifest["signerSha256"] == pin and
             re.fullmatch("[0-9a-f]{64}", manifest["signerSha256"]) and
             "jackwener/dsh-android" not in str(manifest["apk"]["urls"]).lower(),
             "check update identity and signer")

@@ -203,7 +203,7 @@ route. The plugin adds:
 - a loopback `webServer` on `127.0.0.1:<OS-assigned port>`, opened on the first sign-in, for `/oauth/callback`.
   Only that path enters the `webserver/request` waterfall for the active account attempt. Its
   success/failure/cancel answers are replaced by a page that opens
-  `intent://account/login?result=ok|failed|cancelled#Intent;scheme=dsh-android;package=$DSH_ANDROID_PACKAGE;end`;
+  `intent://account/login?result=ok|failed|cancelled#Intent;scheme=$DSH_ANDROID_PACKAGE;package=$DSH_ANDROID_PACKAGE;end`;
 - SDK methods `account/state`, `account/details`, `account/sign-in/start`, `account/sign-in/cancel`,
   `account/sign-out`, `account/tasks/running` and notifications `account.*` (patch 10's `sdkExtensions` service;
   contract §2.4).

@@ -37,7 +37,14 @@ def digest(path):
 def known(path):
     entry = KNOWN.get(digest(path))
     if not entry:
-        raise ValueError("文件与三份已核验的仓库发布包均不完全匹配，无法判定。")
+        certificate = Path(__file__).resolve().parents[1] / "release/signer.sha256"
+        if certificate.is_file() and re.fullmatch("[a-f0-9]{64}", certificate.read_text().strip()):
+            installed = inspect(path)
+            if (installed.package == "app.dsh.harness.stable" and installed.version >= 31
+                    and installed.signer == certificate.read_text().strip()):
+                print("DSH Stable", installed.package, installed.version, installed.signer)
+                return installed
+        raise ValueError("文件与已核验发行身份不匹配，无法判定。")
     tag, signer, package, version = entry
     print(tag, package, version, signer)
     return Apk(package, version, signer)

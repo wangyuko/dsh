@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.update
 
 import android.content.Context
@@ -34,15 +35,9 @@ sealed interface ApkProblem {
 }
 
 object ApkCheck {
-    /**
-     * The update may replace the installed app only when it is signed like it: the same signer
-     * set, or (v3 key rotation) a single new signer whose lineage contains the installed one —
-     * the same rule Android applies, checked here first so a mismatch gets a clear message
-     * instead of INSTALL_FAILED_UPDATE_INCOMPATIBLE after the system dialog.
-     */
+    /** Stable releases require the same current signer set. Rotation is not enrolled. */
     fun sameSigner(installed: Signers, apk: Signers): Boolean =
-        installed.current.isNotEmpty() && (apk.current == installed.current ||
-            (installed.current.size == 1 && apk.current.size == 1 && installed.current.single() in apk.history))
+        installed.current.isNotEmpty() && installed.current == apk.current
 
     /** Pure part of [check]: what is wrong with an APK read as ([pkg], [code], [signers]); null = fine. */
     fun verdict(pkg: String?, code: Long?, signers: Signers?, ownPackage: String, installedCode: Long, expectedCode: Long, installed: Signers): ApkProblem? = when {
@@ -75,5 +70,5 @@ object ApkCheck {
 
     /** Before downloading: the manifest's signer is the installed one (a self-built or debug install is not). */
     fun manifestSignerMatches(installed: Signers?, signerSha256: String): Boolean = installed != null &&
-        (installed.current == setOf(signerSha256) || signerSha256 in installed.history)
+        installed.current == setOf(signerSha256)
 }

@@ -32,7 +32,7 @@ object Browser {
     /**
      * The whole sign-in flow in a real browser (RFC 8252): a Custom Tab of the default browser
      * (or another Custom Tabs provider) when there is one — launched from the activity so it sits
-     * on top of MainActivity's task, and the completion page's `dsh-android://account` link
+     * on top of MainActivity's task, and the completion page's `app.dsh.harness.stable://account` link
      * (MainActivity, singleTask) clears it — else a plain VIEW in the default browser.
      * Platform's redirect to the engine's loopback callback (`http://127.0.0.1:<port>`) works
      * from any browser on the device; the engine (a foreground service) answers it.

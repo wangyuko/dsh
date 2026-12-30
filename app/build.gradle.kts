@@ -21,50 +21,30 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.dsh.harness"
+        applicationId = "app.dsh.harness.stable"
         val releaseRepo = providers.gradleProperty("dsh.releaseRepo").orNull.orEmpty()
-        require(releaseRepo.isEmpty() || (releaseRepo.matches(Regex("[A-Za-z0-9-]+/[A-Za-z0-9_][A-Za-z0-9_.-]*")) &&
-            !releaseRepo.equals("jackwener/DSH-Android", ignoreCase = true))) {
-            "dsh.releaseRepo must identify this distribution's own GitHub repository"
-        }
+        require(releaseRepo.isEmpty() || releaseRepo == "wangyuko/dsh") { "Unknown update repository" }
         buildConfigField("String", "RELEASE_REPO", "\"$releaseRepo\"")
         minSdk = 29
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.3.12"
+        versionCode = 31
+        versionName = "0.3.13"
         ndk { abiFilters += "arm64-v8a" }
         // Bundled official Shizuku APK (in-app install/update); pinned in tools/fetch-shizuku.sh.
         buildConfigField("String", "SHIZUKU_VERSION", "\"${shizukuPin("VERSION")}\"")
         buildConfigField("long", "SHIZUKU_VERSION_CODE", "${shizukuPin("VERSION_CODE")}L")
     }
 
-    // Release signing comes from Gradle properties (e.g. ~/.gradle/gradle.properties or -P), never from the repo:
-    // dsh.signing.storeFile, dsh.signing.storePassword, dsh.signing.keyAlias, dsh.signing.keyPassword.
-    // Without a dedicated release key the release artifact stays unsigned.
-    val signingProp = { k: String -> providers.gradleProperty("dsh.signing.$k").orNull }
-    signingConfigs {
-        if (signingProp("storeFile") != null) create("release") {
-            storeFile = file(signingProp("storeFile")!!)
-            storePassword = signingProp("storePassword")
-            keyAlias = signingProp("keyAlias")
-            keyPassword = signingProp("keyPassword")
-            // minSdk 29 makes AGP drop v1 (JAR) signing, but some vendor installers, file managers and app stores
-            // only look for META-INF signature files and reject the APK as unsigned. Ship v1+v2+v3.
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = true
-        }
-    }
-    val preview = providers.gradleProperty("dsh.preview").orNull == "true"
-    if (preview) sourceSets["release"].res.srcDir("src/preview/res")
+    // Only produce unsigned candidates. The publisher verifies the restored signer offline.
+    require(!providers.gradleProperty("dsh.preview").isPresent) { "Preview builds are retired" }
     buildTypes {
+        debug { applicationIdSuffix = ".debug" }
         release {
-            if (preview) applicationIdSuffix = ".preview0312"
             // R8 stays off until a minified build has been verified on a device.
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.findByName("release")
+            signingConfig = null
         }
     }
     testOptions {

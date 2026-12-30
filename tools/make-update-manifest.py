@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "app.dsh.harness"
+PACKAGE = "app.dsh.harness.stable"
 
 
 def die(msg):
@@ -123,7 +123,7 @@ def main():
     p.add_argument("--repo", required=True, help="Independent GitHub owner/repository")
     p.add_argument("--url", action="append", default=[], help="extra download URL after the GitHub asset (repeatable)")
     p.add_argument("--published-at", help="ISO 8601 time (default now, UTC)")
-    p.add_argument("--expect-signer", help="fail unless the APK's certificate SHA-256 is this")
+    p.add_argument("--expect-signer", required=True, help="fail unless the APK's certificate SHA-256 is this")
     p.add_argument("--apksigner")
     p.add_argument("--aapt2")
     p.add_argument("-o", "--output", type=Path, help="write here (default stdout)")
@@ -136,8 +136,11 @@ def main():
     pkg, code, name, min_sdk = badging(find_tool("aapt2", a.aapt2, "AAPT2"), a.apk)
     if pkg != PACKAGE:
         die(f"package is {pkg}, not {PACKAGE}")
+    public_pin = (ROOT / "release/signer.sha256").read_text().strip()
+    if not re.fullmatch("[0-9a-f]{64}", public_pin) or public_pin != a.expect_signer.replace(":", "").lower():
+        die("stable public certificate pin missing or different")
     signer = signer_sha256(find_tool("apksigner", a.apksigner, "APKSIGNER"), a.apk)
-    if a.expect_signer and signer != a.expect_signer.replace(":", "").lower():
+    if signer != a.expect_signer.replace(":", "").lower():
         die(f"signer {signer} is not the expected {a.expect_signer}")
     asset = a.name or a.apk.name
     tag = a.tag or f"v{name}"

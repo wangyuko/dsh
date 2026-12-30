@@ -1,33 +1,62 @@
 <!-- Modified by the independent DSH project. See MODIFICATIONS.md. -->
-# DSH 独立发布流程
+# DSH Stable 签名与更新
 
-首次提交仅分发源码。应用 ID 为 `app.dsh.harness`，与上游及早期本地测试包不同。请单独安装，不支持覆盖升级。切换前先备份需要的用户数据。
+固定包名 `app.dsh.harness.stable`，首个候选为 0.3.13（31）。**只有 release/signer.sha256 中登记的当前证书才可签发稳定版。** 初始值 `UNCONFIGURED` 会阻止签发及发布。不要把未签名候选当作安装包。旧 0.3.11 和 0.3.12 预览证书不能用于此渠道。首次安装须保留旧应用，参见[数据保留指南](PRESERVE-DATA.md)。
 
-## 0.3.12 预览版
+## 一次性准备，由发行人完成
 
-本次只分发独立包名的预览版。详见 [版本说明](PREVIEW-0.3.12.md)。使用 -Pdsh.preview=true 构建 release 变体。对 security/review-0.3.12 的推送运行候选工作流，含测试、经过校验的原生库、未签名候选包。合并后在 main 上手动运行 Publish verified preview 并指定候选运行编号，或由维护者从 main 建立 release/preview-0.3.12-<候选运行编号> 分支。发布工作流检查成功记录、合并父提交和目录树，再签名并预发布。不得为同一个身份重复生成不同签名。正式包仍应使用下文的持久离线签名和独立备份。
+请使用发行人控制的私密电脑，开启磁盘加密。不要使用云端临时构建机。需要 JDK 21、Python 3.11+、Bash、Android SDK 平台 37.2 与 Build Tools 37.0.0。设置 ANDROID_HOME，运行下列命令时位于已核对的仓库根目录。不要开启终端录制、共享屏幕或命令跟踪。密码只在本地工具隐藏输入框中提供。
 
-## 构建与签名
-
-1. 按 [README](../README.md) 准备原生库与引擎，执行测试和 `python3 tools/check-distribution.py`。核对 [修改记录](../MODIFICATIONS.md)、[组件声明](../THIRD_PARTY.md) 和 APK 实际携带的依赖、资源及对应许可。
-2. 设置应用版本号与递增的 versionCode。将独立发行密钥妥善备份，在用户私有 Gradle 配置或受保护的 CI 中设置 `dsh.signing.storeFile`、`dsh.signing.storePassword`、`dsh.signing.keyAlias` 和 `dsh.signing.keyPassword`。密钥、密码与本地配置不得提交。缺少发行密钥时生成未签名包，不得公开分发调试包或未签名包。
-3. 将下面的 OWNER 替换为实际仓库所有者。默认关闭更新。只有公开仓库具备可访问的更新清单时，才配置 `dsh.releaseRepo`。在真机上检查首次启动、授权、快捷方式、插件和更新行为。
+1. 若已有为此稳定身份专门保管的 PKCS12，请直接验证并继续使用，不要重新生成。仅在首次建立新身份时执行下列命令。密码用密码管理器产生的高强度独立随机值。把恢复信息和密钥分开保管。
 
 ```bash
-./gradlew :app:assembleRelease -Pdsh.releaseRepo=OWNER/DSH
-apk=app/build/outputs/apk/release/app-release.apk
-apksigner verify --verbose --print-certs "$apk"
-sha256sum "$apk"
+umask 077
+mkdir -p "$HOME/.dsh-signing"
+key="$HOME/.dsh-signing/stable.p12"
+test ! -e "$key" && keytool -genkeypair -storetype PKCS12 -keystore "$key" \
+  -alias dsh-stable -keyalg RSA -keysize 4096 -validity 15000 -dname "CN=DSH Stable"
 ```
 
-## 更新清单
-
-核对证书与独立保存的发行证书指纹一致。准备中英文说明，将预期证书 SHA-256 放入环境变量 `SIGNER_SHA256`，执行以下命令。
+2. 将这个加密文件复制到发行人控制的独立、加密、离线介质。建议再保留一份异地副本。断开、重新连接介质后，从该备份恢复到受保护电脑上的**不同文件**，例如 `$HOME/.dsh-signing/restored.p12`。确认两个文件均只允许本人读写。不要把备份放在项目内、聊天附件或 CI 产物中。一次复制到同一块盘不能防止整盘丢失。
+3. 运行恢复验证。工具分别用两份文件签署无代码测试包，再用官方 apksigner 检查签名和证书指纹。只输出可公开的 SHA-256。它能确认两份文件可用，无法识别它们是否真的来自不同物理介质。
 
 ```bash
-python3 tools/make-update-manifest.py "$apk" --repo OWNER/DSH \
-  --expect-signer "${SIGNER_SHA256:?missing signer fingerprint}" \
-  --notes-zh notes-zh.md --notes-en notes-en.md -o update.json
+copy="$HOME/.dsh-signing/restored.p12"
+chmod 600 "$key" "$copy"
+python3 -B tools/stable_release.py recover "$key" "$copy"
 ```
 
-在本仓库创建与版本匹配的 `v<versionName>` Release，附上同名 APK、校验值、许可声明和 `update.json`。确认下载地址、签名、应用 ID 和校验值无误后，再将清单同步至 main 分支的 `update/latest.json`。原生库的可选发布需另外明确配置 `GH_REPO=OWNER/DSH`，详见 [原生构建说明](../native/README.md)。
+4. 用 `keytool -list -v -keystore "$key" -alias dsh-stable` 在本机独立核对 SHA-256。只将验证通过的 **64 位小写十六进制公开指纹** 写入 [release/signer.sha256](../release/signer.sha256)，并记录备份实测成功的日期。不得上传密钥文件、密码、私密恢复材料或终端截图。把公开指纹另外记录在可信的发行记录中。保护 main、工作流和签名校验文件的变更权限。审核首个身份和备份恢复情况后才合并。
+
+## 每次更新
+
+1. 保持原包名和证书，递增 `app/build.gradle.kts` 的 versionCode，更新 versionName 和 [发布说明](../release/notes.md)。先通过分支测试。禁止复用旧版本号和未发布完成的标签。版本名称使用三段数字。
+2. 由有权限的维护者在 GitHub Actions 中手动运行 **Test unsigned stable ARM64**，选择已审核的 main。分支 push 运行仅供验证。CI 只有仓库读取权限，不接触私钥，不自动发布。它执行依赖及许可检查、JS 与引擎测试、合成签名验证、Android 单元测试、Release 构建和 APK 核验。七个 ARM64 运行库从固定 SHA-256 及证书的 0.3.12 版本提取。原生输入发生变化时需按 [原生构建文档](../native/README.md) 重建、审核并更新固定值。
+3. 在联网发布机使用干净的 main 检出和已授权的 GitHub CLI（支持 `gh api --slurp`）。将 RUN 设置为本次成功运行的数字 ID。下面命令要求全新的工作目录。它检查当前 main、工作流身份、完整历史稳定标签、既有已发布 APK 的实际签名及版本号，并验证下载的候选摘要。
+
+```bash
+work="$HOME/DSH-candidates/$RUN"
+mkdir -p "$HOME/DSH-candidates"
+python3 -B tools/publish_stable.py prepare "$RUN" "$work"
+```
+
+4. 将候选目录复制到受控签名机，在相同提交的干净检出中执行以下操作。签名机可离线。核对传输后的 candidate.apk 与上一步输出的摘要，核实源代码、提交号及证书。确认本次恢复副本来自真实备份。不要从候选目录执行代码。
+
+```bash
+python3 -B tools/stable_release.py sign "$key" "$copy" "$work"
+```
+
+5. 在独立 ARM64 测试设备安装上一个稳定版，使用虚拟文件、测试会话和停用的规则验证覆盖安装后数据仍在。首次发行需验证与两款历史包并存。检查登录回调、快捷方式、工作目录、模型授权、更新入口。不要用真实用户数据做测试。将**已签名 APK**复制回联网机，密钥和恢复副本始终留在发行人处。
+6. 对已审核的签名包运行下列发布命令。仅在准备正式公开时输入完整标签确认。工具重新下载经过核验的 CI 产物，逐项比对签名前后的 APK 内容，校验 16 KB 对齐、签名和历史版本。上传草稿后核对全部 GitHub 摘要并再次检查 main。通过后正式发布，回读标签和所有资产。若遇到网络中断，先核对草稿、标签、下载摘要与发布状态，不自动重试写入或覆盖资产。
+
+```bash
+python3 -B tools/publish_stable.py publish "$RUN" "$work/DSH-Stable-0.3.13-arm64.apk"
+```
+
+发布包含 APK、SHA-256、公开证书指纹、第三方声明和 update.json。稳定版读取本仓库 latest Release 的更新清单。新的稳定包必须有相同包名、更高版本号、相同当前证书和匹配的文件摘要。安装仍由 Android 和用户确认。正式版本名变化时同步调整上述文件名。
+
+## 恢复与停发条件
+
+- 主设备损坏时，在干净设备上从独立备份恢复。按上面的恢复步骤验证两个副本及外部保存的指纹，再签发。如果缺少匹配的可用密钥、怀疑泄露或指纹不一致，停止发行并调查。不能用新生成的证书伪装成旧身份。
+- CI Secrets 不承担灾难恢复。当前流程不要求把签名材料交给 GitHub。若将来改用托管签名，必须先审核独立恢复机制和最小授权、环境审批与审计。不要在公共流水线中注入私钥。
+- 本分支没有修改既有安装。0.3.11 安全优化预览签名已经按旧工作流删除，无法用此新证书覆盖旧安装。新身份只能从首个正式签名的稳定版本开始保持更新连续性。

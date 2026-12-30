@@ -1,7 +1,7 @@
-name: Verify ARM64 candidate
+name: Test unsigned stable ARM64
 on:
   push:
-    branches: [security/review-0.3.12]
+    branches: [release/stable-signing]
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,28 +9,11 @@ concurrency:
   group: verify-arm64-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  native:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 345
-    steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          persist-credentials: false
-      - name: Install pinned Android NDK and LLVM 19
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865"
-          sudo apt-get update
-          sudo apt-get install -y clang-19 llvm-19 lld-19 ninja-build
-      - name: Build and verify Node 24.24.0 and Android bindings
-        run: bash tools/preview-native.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: native-arm64
-          path: toolchains/out/jniLibs/
-          retention-days: 10
-          if-no-files-found: error
   candidate:
-    needs: native
+    if: >-
+      github.repository == 'wangyuko/dsh' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/release/stable-signing') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -59,14 +42,12 @@ jobs:
           node --test --test-concurrency=2 "${suites[@]}"
           E2E_PHASES=A,C,F node js/test/host-e2e.mjs > "$RUNNER_TEMP/e2e.log"
           tail -1 "$RUNNER_TEMP/e2e.log"
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
-        with:
-          name: native-arm64
-          path: toolchains/out/jniLibs
       - name: Prepare verified ARM64 inputs
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "build-tools;36.0.0"
-          (cd toolchains/out/jniLibs && sha256sum -c native.sha256)
+          export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
+          bash tools/stable-native.sh
+          python3 -B tools/test_stable_release.py
       - name: Android tests including local SSH and release assembly
         run: |
           export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
@@ -79,7 +60,7 @@ jobs:
           /usr/sbin/sshd -f "$tmp/sshd_config"
           trap 'kill "$(cat "$tmp/pid")"' EXIT
           export DSH_REMOTE_E2E_PORT=22622 DSH_REMOTE_E2E_USER="$USER" DSH_REMOTE_E2E_KEY="$tmp/client" DSH_REMOTE_E2E_DSH="$PWD/js/engine/node_modules/.bin/dsh" DSH_REMOTE_E2E_HOME="$tmp/home"
-          ./gradlew :app:testDebugUnitTest :app:assembleRelease -Pdsh.preview=true --no-daemon
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease -Pdsh.releaseRepo=wangyuko/dsh --no-daemon
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           suites = [ET.parse(f).getroot() for f in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')]
@@ -90,16 +71,19 @@ jobs:
       - name: Check unsigned output
         run: |
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
-          bash tools/check-preview.sh "$apk"
+          bash tools/check-stable.sh "$apk"
+          python3 -B tools/stable_release.py candidate "$apk"
+          git rev-parse HEAD > candidate.commit
           cp "$apk" candidate.apk
           sha256sum candidate.apk > candidate.sha256
           zip -q notices.zip LICENSE NOTICE MODIFICATIONS.md THIRD_PARTY.md app/src/main/assets/licenses/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: candidate
+          name: stable-unsigned
           retention-days: 10
           if-no-files-found: error
           path: |
             candidate.apk
+            candidate.commit
             candidate.sha256
             notices.zip

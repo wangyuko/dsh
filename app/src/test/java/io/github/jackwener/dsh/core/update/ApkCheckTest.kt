@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.update
 
 import org.junit.Assert.assertEquals
@@ -18,8 +19,8 @@ class ApkCheckTest {
         assertFalse(ApkCheck.sameSigner(single(release), single(debug)))
         assertFalse(ApkCheck.sameSigner(single(debug), single(release)))
         assertFalse(ApkCheck.sameSigner(Signers(emptySet(), emptyList()), Signers(emptySet(), emptyList())))
-        // v3 rotation: the new key's lineage contains the installed key.
-        assertTrue(ApkCheck.sameSigner(single(release), Signers(setOf(rotated), listOf(release, rotated))))
+        // A historical key cannot replace the pinned current signer.
+        assertFalse(ApkCheck.sameSigner(single(release), Signers(setOf(rotated), listOf(release, rotated))))
         assertFalse(ApkCheck.sameSigner(single(release), Signers(setOf(rotated), listOf(debug, rotated))))
         // Multi-signer sets must be equal.
         assertTrue(ApkCheck.sameSigner(Signers(setOf(release, debug), emptyList()), Signers(setOf(debug, release), emptyList())))
@@ -43,6 +44,6 @@ class ApkCheckTest {
         assertTrue(ApkCheck.manifestSignerMatches(single(release), release))
         assertFalse(ApkCheck.manifestSignerMatches(single(debug), release))
         assertFalse(ApkCheck.manifestSignerMatches(null, release))
-        assertTrue(ApkCheck.manifestSignerMatches(Signers(setOf(rotated), listOf(release, rotated)), release))
+        assertFalse(ApkCheck.manifestSignerMatches(Signers(setOf(rotated), listOf(release, rotated)), release))
     }
 }

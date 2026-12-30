@@ -405,7 +405,7 @@ async function accountEngine(tag, extraArgs = []) {
   mkdirSync(home, { recursive: true })
   const env = baseEnv(dshHome, home)
   env.DSH_ANDROID_LOCALE = 'zh-CN'
-  env.DSH_ANDROID_PACKAGE = 'io.github.jackwener.dsh'
+  env.DSH_ANDROID_PACKAGE = 'app.dsh.harness.stable'
   const eng = startEngine(env, false, extraArgs)
   const notes = []
   const sdk = rpcPeer(eng.child.stdout, eng.child.stdin, `sdk-${tag}`, () => ({ outcome: 'rejected' }), (method, params) => {
@@ -455,7 +455,7 @@ if (PHASES.has('C')) {
     const cb1 = await httpGet(`${redirect1}?code=c1&state=${encodeURIComponent(state1)}`)
     await waitFor(() => phaseOf(notes) === 'failed', 15_000, 'failed phase')
     check('C: rejected exchange → phase failed; WebView gets the local failure page with the app link',
-      cb1.status === 200 && cb1.body.includes('登录失败') && cb1.body.includes('intent://account/login?result=failed#Intent;scheme=dsh-android;package=io.github.jackwener.dsh;end'),
+      cb1.status === 200 && cb1.body.includes('登录失败') && cb1.body.includes('intent://account/login?result=failed#Intent;scheme=app.dsh.harness.stable;package=app.dsh.harness.stable;end'),
       `status=${cb1.status} errorCode=${notes.findLast(n => n.params?.view?.attempt?.errorCode)?.params.view.attempt.errorCode}`)
     check('C: account.callback notification reports the failure', notes.some(n => n.method === 'account.callback' && n.params?.result === 'failed'))
 
@@ -469,8 +469,8 @@ if (PHASES.has('C')) {
     await waitFor(() => notes.slice(before).find(n => n.params?.view?.status === 'credential-stored' && n.params.view.attempt?.phase === 'succeeded'), 15_000, 'succeeded')
     check('C: valid callback → PKCE exchange → grant stored (credential-stored, phase succeeded)',
       mock.st.exchanges.at(-1)?.code === 'c2' && phaseOf(notes) === 'succeeded', `exchange redirect_uri matches=${mock.st.exchanges.at(-1)?.redirect_uri === init2.redirect_uri}`)
-    check('C: success page replaces Platform completion and opens dsh-android://account/login?result=ok',
-      cb2.status === 200 && cb2.body.includes('登录成功') && cb2.body.includes('result=ok#Intent;scheme=dsh-android'))
+    check('C: success page replaces Platform completion and opens app.dsh.harness.stable://account/login?result=ok',
+      cb2.status === 200 && cb2.body.includes('登录成功') && cb2.body.includes('result=ok#Intent;scheme=app.dsh.harness.stable;package=app.dsh.harness.stable;end'))
     const d = await sdk.request('account/details', { client })
     check('C: account/details → profile (name/contact/avatar) and balances', d?.profile?.status === 'ready' && d.profile.value.name === 'E2E Tester'
       && d.profile.value.contact === '138****0000' && d.profile.value.avatarUrl === 'https://cdn.example.com/a.png'

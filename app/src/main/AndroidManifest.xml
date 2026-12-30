@@ -124,7 +124,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="dsh-android" android:host="account" android:path="/login" />
+                <data android:scheme="${applicationId}" android:host="account" android:path="/login" />
             </intent-filter>
         </activity>
 

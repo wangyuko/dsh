@@ -1,6 +1,6 @@
 # 0.3.13 稳定渠道审核记录
 
-基线为 [0.3.12 合并提交](https://github.com/wangyuko/dsh/commit/1e1fa924c55c3fabf1c49afc3b7d0b062f867135)，保留[原安全复审](SECURITY-REVIEW-0.3.12.md)及[迁移工具](PRESERVE-DATA.md)。本次没有引入旧私有数据导入机制。
+基线为 [0.3.12 合并提交](https://github.com/wangyuko/dsh/commit/1e1fa924c55c3fabf1c49afc3b7d0b062f867135)，保留[原安全复审](SECURITY-REVIEW-0.3.12.md)及[迁移工具](PRESERVE-DATA.md)。本次没有引入旧私有数据导入机制。后续 0.3.14（32）内核升级与测试见[版本记录](HARNESS-RC2.md)。
 
 | 入口 | 审核与限制 |
 |---|---|

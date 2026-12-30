@@ -190,7 +190,7 @@ const val DB_VERSION = 7
 
 /**
  * Schema migrations. Every released version from 2 on is migrated in place (conversations are user
- * data); only version 1 (pre-release builds) is still recreated. A new schema version must add
+ * data). An unsupported version must leave the original database intact. A new schema version must add
  * its Migration here: Room then fails loudly instead of silently dropping every conversation.
  */
 object Migrations {
@@ -237,20 +237,17 @@ object Migrations {
     }
 
     val ALL: Array<Migration> = arrayOf(M_2_3, M_3_4, M_4_5, M_5_6, M_6_7)
-    /** Versions that are still recreated instead of migrated. */
-    val DESTRUCTIVE_FROM = intArrayOf(1)
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
+    // Fail closed on a missing migration, including an unsupported downgrade.
+    internal fun builder(context: Context, name: String) =
+        Room.databaseBuilder(context, DshDatabase::class.java, name).addMigrations(*Migrations.ALL)
+
     @Provides @Singleton
-    fun db(@ApplicationContext c: Context): DshDatabase = Room.databaseBuilder(c, DshDatabase::class.java, "dsh.db")
-        .addMigrations(*Migrations.ALL)
-        .fallbackToDestructiveMigrationFrom(true, *Migrations.DESTRUCTIVE_FROM)
-        // Installing an older build over a newer one (sideloaded test builds) cannot read the newer schema.
-        .fallbackToDestructiveMigrationOnDowngrade(true)
-        .build()
+    fun db(@ApplicationContext c: Context): DshDatabase = builder(c, "dsh.db").build()
     @Provides fun sessions(db: DshDatabase) = db.sessions()
     @Provides fun rules(db: DshDatabase) = db.rules()
     @Provides fun usage(db: DshDatabase) = db.usage()

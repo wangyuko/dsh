@@ -145,7 +145,7 @@ test('safe mode ends with the plugin set: uninstalling the only paused plugin cl
   assert.deepEqual(s.suspended, {})
 })
 
-test('safe mode recorded by an older engine build is cleared once on upgrade; failed boots count per build; the reason is kept', () => {
+test('an upgrade retains safe mode until explicit resume and counts boot failures per build', () => {
   const dir = tmp()
   const base = { DSH_HOME: join(dir, 'dsh'), DSH_ANDROID_CACHE_DIR: join(dir, 'cache') }
   const p = paths(base)
@@ -160,12 +160,25 @@ test('safe mode recorded by an older engine build is cleared once on upgrade; fa
   const v2 = { ...base, DSH_ANDROID_ENGINE_VERSION: '0.2.1-rc.5-a2', DSH_ANDROID_LOCALE: 'zh-CN' }
   prepareBoot(v2)
   let s = readState(p)
-  assert.equal(s.safeMode.active, false, 'the old build\'s safe mode is gone')
-  assert.deepEqual(s.suspended, {})
-  assert.deepEqual(selected(), [...BUILTIN_BUNDLES, 'plugin-a'], 'its plugin is selected again')
-  assert.equal(s.notices.at(-1).kind, 'safe-mode-cleared')
-  assert.match(s.notices.at(-1).message, /1 个插件已重新启用/)
+  assert.equal(s.safeMode.active, true)
+  assert.equal(s.safeMode.reason, 'requested')
+  assert.equal(s.suspended['plugin-a'].reason, 'safe-mode')
+  assert.deepEqual(selected(), [...BUILTIN_BUNDLES])
+  assert.ok(!s.notices.some(n => n.kind === 'safe-mode-cleared'))
   assert.equal(JSON.parse(readFileSync(p.journal, 'utf8')).boots.at(-1).engineVersion, '0.2.1-rc.5-a2')
+  // Even a stale selected bundle must not override a suspension across engine versions.
+  const saved = [...BUILTIN_BUNDLES, 'plugin-a']
+  writeFileSync(join(p.profile, 'package.json'), JSON.stringify(manifest(saved)))
+  writeState({ ...s, safeMode: { ...s.safeMode, engineVersion: 'previous' } }, p)
+  prepareBoot(v2)
+  assert.deepEqual(selected(), [...BUILTIN_BUNDLES])
+  assert.equal(readState(p).suspended['plugin-a'].reason, 'safe-mode')
+  // Simulate the explicit resume state transition. Old failures must not count.
+  writeState({ ...s, suspended: {}, safeMode: { active: false, savedBundles: [] } }, p)
+  writeFileSync(join(p.profile, 'package.json'), JSON.stringify(manifest(saved)))
+  writeFileSync(p.journal, JSON.stringify({ boots: [{ phase: 'booting', engineVersion: 'old' }, { phase: 'booting', engineVersion: 'old' }] }))
+  prepareBoot(v2)
+  assert.deepEqual(selected(), saved)
   // the old build's unready boots did not count; this build's first boot never became ready, nor the second
   prepareBoot(v2)
   assert.equal(readState(p).safeMode.active, false)

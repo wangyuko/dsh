@@ -22,6 +22,6 @@
   },
   "files": ["index.js", "hardline.js", "experience.js", "continuation.js", "session-model.js", "session-fork.js", "observations.js", "session-title.js", "translate.js", "engine-models.js", "package.json"],
   "engines": {
-    "dsh": "0.4.0-rc.1"
+    "dsh": "0.4.0-rc.2"
   }
 }

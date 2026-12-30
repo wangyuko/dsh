@@ -42,6 +42,6 @@
     "./panel.js": "./panel.js"
   },
   "engines": {
-    "dsh": "0.4.0-rc.1"
+    "dsh": "0.4.0-rc.2"
   }
 }

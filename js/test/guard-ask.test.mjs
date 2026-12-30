@@ -156,3 +156,32 @@ test('a separate model is denied without a live approval service', async () => {
   const outcome = await pre({ name: 'subagent', agent, arguments: route }, async () => ({ kind: 'allow' }))
   assert.equal(outcome.kind, 'deny')
 })
+
+test('one approval cannot be reused after a route, task or permission changes', async () => {
+  const agent = { session: { id: 'root', header: {} } }
+  const route = { provider: 'review', model: 'reader' }
+  let routes = [route], onCard, approvals = 0
+  const { ctx, listeners } = fakeContext({
+    agents: { list: () => [agent] },
+    subagentModelSelection: { allowedRoutes: () => routes },
+    approval: { request: async () => { approvals++; onCard(); return 'allowed-once' } },
+  })
+  apply(ctx)
+  const pre = listeners.get('tools/pre-execute')[0]
+  const permission = listeners.get('sdk-extensions/resolve')[0]('android/session/permission')
+  const run = (change, decision = { kind: 'allow' }) => {
+    const args = { ...route, prompt: 'Review an isolated example' }
+    routes = [route]
+    permission({ sessionId: 'root', preset: 'workspace-write' })
+    onCard = () => change(args)
+    return pre({ agent, name: 'subagent', arguments: args }, async () => decision)
+  }
+  assert.equal((await run(() => {}, null)).kind, 'deny')
+  assert.equal(approvals, 0)
+  assert.equal((await run(() => {})).kind, 'allow')
+  assert.equal((await run(() => { routes = [] })).kind, 'deny')
+  assert.equal((await run(args => { args.prompt = 'different task' })).kind, 'deny')
+  assert.equal((await run(args => { args.model = 'other' })).kind, 'deny')
+  assert.equal((await run(() => permission({ sessionId: 'root', preset: 'read-only' }))).kind, 'deny')
+  assert.equal(approvals, 5)
+})

@@ -104,11 +104,10 @@ becomes `android/app-layer.patch.yml`. Rows the overlay sets cannot be changed b
   plugins: it ends as soon as no installed plugin is paused by it (resumed, removed — the plugin set empty), checked at
   every boot, on `list` and after each change; suspensions of plugins no longer installed are dropped. The app shows the
   banner only while `safeMode` and at least one plugin is `suspended {reason: 'safe-mode'}`.
-- Upgrade: safe mode recorded by another engine build (no `engineVersion`: v0.3.2 and older) is cleared once at the
-  first boot of the new build, its plugins selected again (notice `safe-mode-cleared`). Decision: the old build's cause
-  may be gone — v0.3.1's 扩展 page offered 安全模式启动 for a list it merely failed to decode, and the banner then claimed
-  two failed boots; a plugin that really breaks boot brings safe mode back after two failed boots of the new build.
-  Crash suspensions (stack-attributed) are kept.
+- Upgrade: both safe-mode and crash suspensions survive an engine change, including records
+  without an engine version. A stale selected bundle cannot override a suspension. Use the existing
+  explicit resume or enable action in Extensions after reviewing the plugin. Failed boot counts are
+  scoped to the current engine build.
 
 ## 2. Data model
 

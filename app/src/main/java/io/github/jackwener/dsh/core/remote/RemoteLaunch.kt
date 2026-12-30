@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.remote
 
 import java.io.IOException
@@ -23,6 +24,7 @@ object RemoteLaunch {
     const val ERR = "DSH-REMOTE-ERR "
 
     private val SCRIPT = """
+        umask go-rwx || exit 1
         while IFS= read -r l && [ -n "${'$'}l" ]; do export "${'$'}l"; done
         w=${'$'}DSH_REMOTE_WORKDIR
         case ${'$'}w in "~") w=${'$'}HOME;; "~/"*) w=${'$'}HOME/${'$'}{w#??};; esac
@@ -63,9 +65,11 @@ object RemoteLaunch {
     private val RESERVED_ENV = setOf("DSH_REMOTE_ID", "DSH_REMOTE_WORKDIR", "DSH_REMOTE_CMD", "IFS")
 
     fun preamble(instance: String, workdir: String, command: String, env: List<Pair<String, String>>): String {
+        require(Regex("[A-Za-z0-9_-]{1,128}").matches(instance)) { "Invalid remote instance" }
+        require(env.all { (k, _) -> Regex("[A-Za-z_][A-Za-z0-9_]*").matches(k) }) { "Invalid environment name" }
         val safeEnv = env.filterNot { (k, _) -> k in RESERVED_ENV }
         val all = listOf("DSH_REMOTE_ID" to instance, "DSH_REMOTE_WORKDIR" to workdir.trim(), "DSH_REMOTE_CMD" to command.trim()) + safeEnv
-        all.forEach { (k, v) -> require('\n' !in v && '\r' !in v) { "$k: line breaks are not supported" } }
+        all.forEach { (k, v) -> require('\n' !in v && '\r' !in v && '\u0000' !in v) { "$k: line breaks are not supported" } }
         return all.joinToString("") { (k, v) -> "$k=$v\n" } + "\n"
     }
 

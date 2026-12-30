@@ -4,7 +4,7 @@
 
 ## 首次导入的改动
 
-- 引擎固定为 [DeepSeek Harness 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/commit/a27af8b2726eccfcbdbffc1c79b5100248bb81bc)。同步 npm 依赖、Android 插件、账号回调、模型配置、会话分支、标题和工具调用处理。更新 Android 补丁，在硬链接不可用时支持复制，移除已过时的时区补丁。
+- 初始引擎固定为 [DeepSeek Harness 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/commit/a27af8b2726eccfcbdbffc1c79b5100248bb81bc)。同步 npm 依赖、Android 插件、账号回调、模型配置、会话分支、标题和工具调用处理。更新 Android 补丁，在硬链接不可用时支持复制，移除已过时的时区补丁。
 - 原生构建更新到 Node.js 24.22.3。新增原生库整理脚本，复用经校验的 ripgrep，其他原生库来自本地构建。
 - 应用名称改为 DSH Harness，安装包 ID 改为 `app.dsh.harness`。保留 Kotlin 命名空间和 JNI 接口，更新快捷方式、任务标识、屏幕来源过滤和相关测试。早期测试 APK 使用不同的应用 ID，不在本次分发范围内。
 - 新仓库独立维护签名和发布渠道。默认停用应用更新，删除原更新清单，关闭发行构建使用调试签名的回退逻辑。插件市场仍可访问原项目维护的公共插件目录。
@@ -25,12 +25,23 @@
 - 独立稳定安装身份，按应用包名设置回调和快捷方式。更新要求当前签名证书一致。
 - 移除一次性预览签名发布流程。CI 只提供经过测试的未签名候选包，正式发布由密钥持有人在本地确认。
 
+## 0.3.14 内核更新
+
+- 将 [DeepSeek Harness 更新到 0.4.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/commit/29eacede0b60be1d4943f53ab40854d55a207ffd)，同步引擎和 Android 插件依赖。在实际打包的文件操作模块中保持新建文本文件私有，限制远端文件权限。
+- 升级时保留插件暂停状态。协作审批完成时复核授权范围和任务内容。禁止缺少迁移路径时清空本地数据库，验证旧引擎会话续用和新版签名限制。保留独立包名及离线签名流程。
+
 ## 修改过的上游文件
 
 以下文件均已在文件内标注修改。路径相对于仓库根目录。
 
 - `app/src/test/java/io/github/jackwener/dsh/core/update/ApkCheckTest.kt`
 - `app/src/main/java/io/github/jackwener/dsh/core/update/ApkCheck.kt`
+- `app/src/main/java/io/github/jackwener/dsh/core/remote/RemoteLaunch.kt`
+- `app/src/test/java/io/github/jackwener/dsh/core/remote/RemoteLaunchTest.kt`
+- `app/src/test/java/io/github/jackwener/dsh/core/data/MigrationTest.kt`
+- `js/test/attachment-dir-sync.test.mjs`
+- `js/test/provider-network.test.mjs`
+- `js/packages/plugin-extensions/boot.js`
 - `.gitignore`
 - `README.md`
 - `SECURITY.md`

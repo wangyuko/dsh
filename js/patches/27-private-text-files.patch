@@ -1,0 +1,71 @@
+# Modified by the independent DSH project. See MODIFICATIONS.md.
+--- a/@deepseek-ai/dsh-util-file-operations/lib/index.js
++++ b/@deepseek-ai/dsh-util-file-operations/lib/index.js
+@@ -267,16 +267,16 @@
+-			const newText = mode === void 0 && typeof content === "string" && platform !== "win32";
+-			const createMode = newText ? 420 : 384;
+-			handle = await fs.open(tempPath, "wx", createMode);
+-			const finalMode = newText ? (await handle.stat()).mode & createMode : mode;
+-			await handle.chmod(384);
+-			if (platform === "win32" && existingDestination) await hooks.copyFileDacl?.(path, tempPath);
+-			await handle.writeFile(content, {
+-				...typeof content === "string" ? { encoding: "utf8" } : {},
+-				...cancellable && env.signal !== void 0 ? { signal: env.signal } : {}
+-			});
+-			await handle.sync();
+-			await hooks.inspectTemp?.({
+-				stagingDir,
+-				tempPath
+-			});
+-			if (finalMode !== void 0) await handle.chmod(finalMode);
++			// DSH-Android patch 27: keep new POSIX text private on local and execution hosts.
++			// Open with 0600 under the host mask. Leave stricter masks intact without a stat/chmod round trip.
++			const newText = mode === void 0 && typeof content === "string" && platform !== "win32";
++			handle = await fs.open(tempPath, "wx", 384);
++			if (!newText) await handle.chmod(384);
++			if (platform === "win32" && existingDestination) await hooks.copyFileDacl?.(path, tempPath);
++			await handle.writeFile(content, {
++				...typeof content === "string" ? { encoding: "utf8" } : {},
++				...cancellable && env.signal !== void 0 ? { signal: env.signal } : {}
++			});
++			await handle.sync();
++			await hooks.inspectTemp?.({
++				stagingDir,
++				tempPath
++			});
++			if (mode !== void 0) await handle.chmod(mode);
+--- a/@deepseek-ai/dsh-exec-host/lib/daemon.js
++++ b/@deepseek-ai/dsh-exec-host/lib/daemon.js
+@@ -8626,16 +8626,16 @@
+-			const newText = mode === void 0 && typeof content === "string" && platform !== "win32";
+-			const createMode = newText ? 420 : 384;
+-			handle = await fs.open(tempPath, "wx", createMode);
+-			const finalMode = newText ? (await handle.stat()).mode & createMode : mode;
+-			await handle.chmod(384);
+-			if (platform === "win32" && existingDestination) await hooks.copyFileDacl?.(path, tempPath);
+-			await handle.writeFile(content, {
+-				...typeof content === "string" ? { encoding: "utf8" } : {},
+-				...cancellable && env.signal !== void 0 ? { signal: env.signal } : {}
+-			});
+-			await handle.sync();
+-			await hooks.inspectTemp?.({
+-				stagingDir,
+-				tempPath
+-			});
+-			if (finalMode !== void 0) await handle.chmod(finalMode);
++			// DSH-Android patch 27: keep new POSIX text private on local and execution hosts.
++			// Open with 0600 under the host mask. Leave stricter masks intact without a stat/chmod round trip.
++			const newText = mode === void 0 && typeof content === "string" && platform !== "win32";
++			handle = await fs.open(tempPath, "wx", 384);
++			if (!newText) await handle.chmod(384);
++			if (platform === "win32" && existingDestination) await hooks.copyFileDacl?.(path, tempPath);
++			await handle.writeFile(content, {
++				...typeof content === "string" ? { encoding: "utf8" } : {},
++				...cancellable && env.signal !== void 0 ? { signal: env.signal } : {}
++			});
++			await handle.sync();
++			await hooks.inspectTemp?.({
++				stagingDir,
++				tempPath
++			});
++			if (mode !== void 0) await handle.chmod(mode);

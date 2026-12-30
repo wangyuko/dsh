@@ -1,7 +1,7 @@
 <!-- Modified by the independent DSH project. See MODIFICATIONS.md. -->
 # DSH
 
-**0.3.13 稳定渠道准备中**。首次安装请保留旧版，私有数据不会自动迁移。参见[长期签名与发布](docs/RELEASE.md)、[数据保留](docs/PRESERVE-DATA.md)和[审核记录](docs/STABLE-REVIEW.md)。
+**0.3.14 稳定渠道准备中** · [内核升级与安全复核](docs/HARNESS-RC2.md)。首次安装请保留旧版，私有数据不会自动迁移。参见[长期签名与发布](docs/RELEASE.md)、[数据保留](docs/PRESERVE-DATA.md)和[审核记录](docs/STABLE-REVIEW.md)。
 
 [0.3.12 独立预览版说明](docs/PREVIEW-0.3.12.md) · [安全复审](docs/SECURITY-REVIEW-0.3.12.md)。预览包使用 app.dsh.harness.preview0312，可与旧版并存。下面的应用 ID 为正式构建默认值。
 
@@ -13,7 +13,7 @@ DSH Harness 是一款独立维护的 Android 智能助手。它在手机上运�
 | --- | --- |
 | 系统 | Android 10 及以上，ARM64 |
 | 应用 | DSH Stable，固定应用 ID 为 `app.dsh.harness.stable` |
-| 引擎 | [DeepSeek Harness 0.4.0-rc.1](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.0-rc.1)，候选版 |
+| 引擎 | [DeepSeek Harness 0.4.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.0-rc.2)，候选版 |
 | 运行时 | Node.js 24.24.0 |
 | 分发 | 稳定渠道只接受固定证书和递增版本号。正式签名前仅提供未签名测试候选。 |
 

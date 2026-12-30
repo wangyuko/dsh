@@ -149,18 +149,19 @@ function rpcPeer(readable, writable, name, onRequest, onNotify) {
   }
 }
 
-function startEngine(env, extraFd, extraArgs = [], preloads = []) {
+function startEngine(env, extraFd, extraArgs = [], preloads = [], bundle = engineDir) {
+  const entry = join(bundle, 'node_modules/@dsh-android/bundle-android/main.mjs')
   const stdio = extraFd ? ['pipe', 'pipe', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe']
   if (extraFd) env.DSH_BRIDGE_FD = '3'
   // Same argv as EngineService (EngineRuntimeEnv.nodeArgv): --expose-internals replaces the
   // require-builtin native addon (patch 02); the android-env preload restores what AT_SECURE hides.
-  const preload = join(engineDir, 'node_modules/@dsh-android/bundle-android/android-env.cjs')
+  const preload = join(bundle, 'node_modules/@dsh-android/bundle-android/android-env.cjs')
   // Host processes are not AT_SECURE; simulate the phone, where os.tmpdir() ignores TMPDIR and
   // falls back to an unwritable /tmp, so the checks below prove the preload restores it.
   const atSecure = join(root, 'simulate-at-secure.cjs')
   writeFileSync(atSecure, "const os = require('node:os'); os.tmpdir = () => '/nonexistent-tmp'; require('node:module').syncBuiltinESMExports()\n")
   const pre = [...preloads.flatMap(p => ['--require', p]), ...(existsSync(preload) ? ['--require', atSecure, '--require', preload] : [])]
-  const child = spawn(process.execPath, ['--expose-internals', '--max-old-space-size=768', ...pre, bin, ...extraArgs], { cwd: '/', env, stdio })
+  const child = spawn(process.execPath, ['--expose-internals', '--max-old-space-size=768', ...pre, entry, ...extraArgs], { cwd: '/', env, stdio })
   let stderr = ''
   child.stderr.setEncoding('utf8')
   child.stderr.on('data', d => { stderr += d; for (const l of d.split('\n')) if (l.trim()) detail(`[dsh stderr] ${l}`) })
@@ -778,6 +779,49 @@ if (PHASES.has('F')) {
     check('F: run completed', false, error.stack ?? error.message)
   }
   await withTimeout(eng.exited, 15_000, 'exit F').catch(() => eng.child.kill('SIGKILL'))
+  // With E2E_PREVIOUS_ENGINE_DIR the first process is a previously built, trusted
+  // Android bundle. Otherwise CI verifies a cold restart of the current bundle.
+  const previous = process.env.E2E_PREVIOUS_ENGINE_DIR ? resolve(process.env.E2E_PREVIOUS_ENGINE_DIR) : engineDir
+  const before = readFileSync(join(previous, 'engine-version.txt'), 'utf8').trim()
+  log('F: session restart', before, '->', engineVersion)
+  const data = join(root, 'upgrade-data')
+  const work = join(root, 'upgrade-home')
+  mkdirSync(join(data, 'android'), { recursive: true })
+  mkdirSync(work, { recursive: true })
+  const layer = join(data, 'android/app-layer.patch.yml')
+  const settings = readFileSync(patchFile, 'utf8')
+  writeFileSync(layer, settings)
+  const sample = join(work, 'preserve.txt')
+  writeFileSync(sample, 'fixture-only')
+  const sessionId = 'upgrade-fixture'
+  const original = 'First turn before restart.'
+  const continuation = 'Continue after restart.'
+  for (const [i, dir] of [previous, engineDir].entries()) {
+    const proc = startEngine({ ...env, DSH_HOME: data, HOME: work }, false, [], [], dir)
+    const rpc = rpcPeer(proc.child.stdout, proc.child.stdin, 'upgrade-' + i, () => ({ outcome: 'rejected' }))
+    try {
+      await withTimeout(rpc.request('initialize', { cwd: work, provider: 'fake', model: 'fake-chat', approvalRequests: true }), 60_000, 'initialize upgrade')
+      if (i) await withTimeout(rpc.request('session/resume', { sessionId }), 30_000, 'resume previous session')
+      const index = requests.length
+      const text = i ? continuation : original
+      await withTimeout(rpc.request('session/prompt', { sessionId, contentBlocks: [{ type: 'text', text }] }), 30_000, 'upgrade prompt')
+      await withTimeout(rpc.request('session/wait', { sessionId }), 60_000, 'upgrade wait')
+      const call = requests.slice(index).find(r => JSON.stringify(r.body?.messages ?? []).includes(text))
+      check('F: synthetic provider receives turn ' + (i + 1), !!call)
+      if (i) {
+        const history = JSON.stringify(call?.body.messages ?? [])
+        check('F: resumed request contains the prior user turn and assistant reply', history.includes(original) && history.includes(reply))
+        check('F: workspace and provider settings survive restart', readFileSync(sample, 'utf8') === 'fixture-only' && readFileSync(layer, 'utf8') === settings)
+      }
+      await withTimeout(rpc.request('shutdown', {}), 15_000, 'upgrade shutdown')
+      await withTimeout(proc.exited, 15_000, 'upgrade exit')
+      check('F: restarted process is free of fake credentials in stderr', !proc.stderr().includes(env.DSH_ANDROID_KEY_FAKE) && !proc.stderr().includes(env.DSH_ANDROID_HDR_FAKE_X_GATEWAY_TOKEN))
+    } catch (error) {
+      check('F: session restart completed', false, error.message)
+      proc.child.kill('SIGKILL')
+      break
+    }
+  }
   server.close()
   check('F: no fatal error on stderr', !/fatal uncaught|StartupError|unhandled/i.test(eng.stderr()))
   check('F: the key never appears in stderr', !eng.stderr().includes('sk-fake-e2e') && !eng.stderr().includes('gw-secret-e2e'))

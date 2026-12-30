@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // Patches 14/16 (llm-service-lite names the transport failure's cause and target) and 15 (dsh-http-proxy
 // matches Android exclusion-list globs such as `192.168.*`). Runs against a built stage tree:
 //   node --test js/test/provider-network.test.mjs
@@ -6,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { connect as netConnect, createServer } from 'node:net'
 import { createServer as createHttpServer, request as httpRequest } from 'node:http'
-import { networkInterfaces } from 'node:os'
+import dns from 'node:dns'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -126,25 +127,34 @@ test('patch 24: refused proxy named in the cause (and IPv6 / loopback targets ar
   }
 })
 
-const lanAddress = Object.values(networkInterfaces()).flat().find(a => a?.family === 'IPv4' && !a.internal)?.address
-
-test('patch 24: a dead proxy falls back to a direct connection; a live one is used', { skip: lanAddress === undefined && 'no non-loopback IPv4 address' }, async () => {
+test('patch 24: a dead proxy falls back to a direct connection; a live one is used', async t => {
+  // Route by hostname as the proxy normally does, with only loopback sockets and no external DNS.
+  const hostname = 'provider.dsh.test'
+  const lookup = dns.lookup
+  t.mock.method(dns, 'lookup', (name, opts, callback) => {
+    if (name !== hostname) return lookup(name, opts, callback)
+    if (typeof opts === 'function') { callback = opts; opts = {} }
+    const ip = '127.0.0.1'
+    process.nextTick(() => opts?.all ? callback(null, [{ address: ip, family: 4 }]) : callback(null, ip, 4))
+  })
   const target = createHttpServer((_req, res) => res.end('direct'))
-  await new Promise(r => target.listen(0, '0.0.0.0', r))
-  const url = `http://${lanAddress}:${target.address().port}/`
+  await new Promise(r => target.listen(0, '127.0.0.1', r))
+  const url = `http://${hostname}:${target.address().port}/`
   const dead = createServer(); await new Promise(r => dead.listen(0, '127.0.0.1', r))
   const deadPort = dead.address().port; await new Promise(r => dead.close(r))
   // A live proxy: absolute-form requests are answered by it, CONNECT tunnels are relayed.
   let proxied = 0
   const live = createHttpServer((req, res) => {
     proxied += 1
-    const up = httpRequest(req.url, { method: req.method, headers: req.headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res) })
+    if (req.url !== url) return res.writeHead(403).end()
+    const up = httpRequest({ hostname: '127.0.0.1', port: target.address().port, agent: false, method: req.method, headers: req.headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res) })
     req.pipe(up)
   })
   live.on('connect', (req, socket, head) => {
     proxied += 1
     const [host, port] = req.url.split(':')
-    const up = netConnect(Number(port), host, () => { socket.write('HTTP/1.1 200 Connection Established\r\n\r\n'); up.write(head); up.pipe(socket); socket.pipe(up) })
+    if (host !== hostname || Number(port) !== target.address().port) return socket.destroy()
+    const up = netConnect(Number(port), '127.0.0.1', () => { socket.write('HTTP/1.1 200 Connection Established\r\n\r\n'); up.write(head); up.pipe(socket); socket.pipe(up) })
     up.on('error', () => socket.destroy())
   })
   await new Promise(r => live.listen(0, '127.0.0.1', r))

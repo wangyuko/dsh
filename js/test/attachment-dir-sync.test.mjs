@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // Regression for patch 13 (issues #7, #99): saving an image fsyncs the directories it may have
 // created, and only those. An ancestor the app uid cannot open (`/data/user/0` on Android) and a
 // directory whose filesystem has no directory fsync (erofs `/` answers EINVAL) must not fail it;
@@ -15,6 +16,15 @@ Object.defineProperty(process, "platform", { value: "android" });
 
 // Every directory fsync goes through fs/promises.open + FileHandle.sync: record them, inject errors.
 const synced = []; let fault = () => undefined;
+// Some rootless build containers map the entire filesystem, including /, to
+// the test uid. Supply Android's ownership boundary in that case only.
+const mappedRoot = statSync("/").uid === process.getuid();
+const realStat = fsp.stat;
+fsp.stat = async (path, ...args) => {
+	const info = await realStat(path, ...args);
+	if (mappedRoot && path === base) info.uid = process.getuid() + 1;
+	return info;
+};
 const realOpen = fsp.open;
 fsp.open = async (path, ...rest) => {
 	const handle = await realOpen(path, ...rest);
@@ -60,7 +70,7 @@ try {
 	synced.length = 0;
 	const home2 = join(base, "b", "files", "dsh");
 	await save(home2);
-	const top = ownedTop(home2);
+	const top = mappedRoot ? join(base, "b") : ownedTop(home2);
 	const outside = synced.filter((d) => !within(d, top));
 	check(top !== "/" && outside.length === 0, `no fsync above ${top} (outside: ${JSON.stringify(outside)})`);
 	check(synced.includes(top) && synced.includes(dirname(home2)), "the owned ancestors of DSH_HOME are synced");

@@ -48,6 +48,20 @@ lock = load("js/engine/package-lock.json")["packages"]
 require(version == lock[""]["dependencies"]["@deepseek-ai/dsh"] ==
         lock["node_modules/@deepseek-ai/dsh"]["version"], "engine lock mismatch")
 require(version in read("NOTICE"), "update engine attribution")
+for name, entry in lock.items():
+    if not name:
+        continue
+    require(entry.get("resolved", "").startswith("https://registry.npmjs.org/") and
+            re.fullmatch(r"sha512-[A-Za-z0-9+/]{86}==", entry.get("integrity", "")),
+            "untrusted or unpinned package " + name)
+    if name.startswith("node_modules/@deepseek-ai/dsh"):
+        require(entry["version"] == version, "mixed Harness versions " + name)
+for addon in ("node-pty", "node-addon-api", "@deepseek-ai/node-addon-system"):
+    native = read("native/build.sh")
+    key = {"node-pty": "NODE_PTY_VERSION", "node-addon-api": "NAA_PTY_VERSION",
+           "@deepseek-ai/node-addon-system": "NODE_ADDON_SYSTEM_VERSION"}[addon]
+    require(re.search(r"^" + key + "=" + re.escape(lock["node_modules/" + addon]["version"]) + r"(?: |$)", native, re.M),
+            "native ABI input mismatch " + addon)
 gradle = read("app/build.gradle.kts")
 require(f'applicationId = "{package}"' in gradle, "application ID")
 require('gradleProperty("dsh.releaseRepo").orNull.orEmpty()' in gradle, "update defaults")

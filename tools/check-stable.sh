@@ -25,8 +25,10 @@ shortcuts="$(aapt2 dump resources "$apk" | awk '$1=="resource" && $3=="xml/short
 targets="$(aapt dump xmltree "$apk" "$shortcuts" | grep -F 'android:targetPackage(')"
 test "$(wc -l <<<"$targets")" -eq 3
 test "$(grep -Fc '="app.dsh.harness.stable"' <<<"$targets")" -eq 3
-python3 - "$apk" <<'PY'
-import hashlib, io, struct, sys, zipfile
+python3 - "$apk" "$(cd "$(dirname "$0")/.." && pwd)" <<'PY'
+import hashlib, io, json, re, struct, sys, zipfile
+from pathlib import Path
+root = Path(sys.argv[2])
 with zipfile.ZipFile(sys.argv[1]) as apk:
     for name in ['libnode', 'libc++_shared', 'libdshengine', 'libdshnode', 'libdsh_flock', 'libdsh_pty', 'librg']:
         assert apk.getinfo('lib/arm64-v8a/' + name + '.so').file_size > 0
@@ -49,5 +51,20 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assert hashlib.sha256(engine).hexdigest() == apk.read('assets/engine.sha256').decode().split()[0]
     with zipfile.ZipFile(io.BytesIO(engine)) as z:
         assert z.testzip() is None
-        assert any(n.endswith('@dsh-android/bundle-android/main.mjs') for n in z.namelist())
+        assert len(z.namelist()) == len(set(z.namelist()))
+        assert 'node_modules/@dsh-android/bundle-android/main.mjs' in z.namelist()
+        version = json.loads((root / 'js/engine/package.json').read_text())['dependencies']['@deepseek-ai/dsh']
+        embedded = z.read('engine-version.txt').decode().strip()
+        assert re.fullmatch(re.escape(version) + r'-a[0-9a-f]{10}', embedded)
+        assert embedded == apk.read('assets/engine-version.txt').decode().strip()
+        manifests = {n: json.loads(z.read(n))['version'] for n in z.namelist()
+                     if re.fullmatch(r'node_modules/@deepseek-ai/dsh[^/]*/package\.json', n)}
+        assert 'node_modules/@deepseek-ai/dsh/package.json' in manifests
+        assert set(manifests.values()) == {version}
+        assert b'DSH-Android patch 27' in z.read('node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js')
+        assert b'DSH-Android patch 27' in z.read('node_modules/@deepseek-ai/dsh-exec-host/lib/daemon.js')
+        assert z.read('node_modules/@dsh-android/plugin-extensions/boot.js') == (root / 'js/packages/plugin-extensions/boot.js').read_bytes()
+        guard = 'node_modules/@dsh-android/plugin-guard/index.js'
+        assert z.read(guard) == (root / 'js/packages/plugin-guard/index.js').read_bytes()
+        print('Verified embedded Harness', embedded, len(manifests), 'packages', hashlib.sha256(engine).hexdigest())
 PY

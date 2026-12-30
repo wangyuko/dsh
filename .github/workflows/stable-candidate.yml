@@ -33,6 +33,7 @@ jobs:
           python3 tools/check-distribution.py
           npm ci --prefix js/engine --ignore-scripts --omit=dev --no-audit --no-fund
           npm audit --prefix js/engine --omit=dev --audit-level=high
+          npm audit signatures --prefix js/engine --omit=dev
           js/build-engine.sh
       - name: Test packaged engine and device bridges
         run: |
@@ -71,7 +72,6 @@ jobs:
       - name: Check unsigned output
         run: |
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
-          bash tools/check-stable.sh "$apk"
           python3 -B tools/stable_release.py candidate "$apk"
           git rev-parse HEAD > candidate.commit
           cp "$apk" candidate.apk

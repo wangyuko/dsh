@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.remote
 
 import org.junit.Assert.assertEquals
@@ -30,6 +31,31 @@ class RemoteLaunchTest {
     @Test(expected = IllegalArgumentException::class)
     fun `a value with a line break is refused, it would end the preamble`() {
         RemoteLaunch.preamble("h1", "", "dsh", listOf("X" to "a\nb"))
+    }
+
+    @Test fun `launch rejects invalid preamble names and paths`() {
+        assertTrue(runCatching { RemoteLaunch.preamble("../host", "", "dsh", emptyList()) }.isFailure)
+        assertTrue(runCatching { RemoteLaunch.preamble("h1", "", "dsh", listOf("bad\nkey" to "v")) }.isFailure)
+        assertTrue(runCatching { RemoteLaunch.preamble("h1", "", "dsh", listOf("K" to "\u0000")) }.isFailure)
+    }
+
+    @Test fun `remote helper creates private files under a permissive login mask`() {
+        val dir = java.nio.file.Files.createTempDirectory("dsh-launch-test").toFile()
+        try {
+            val tool = dir.resolve("fixture")
+            tool.writeText("#!/bin/sh\nprintf test > created\n")
+            check(tool.setExecutable(true))
+            val command = ProcessBuilder("sh", "-c", "umask 000; " + RemoteLaunch.command).directory(dir)
+            command.environment().apply { clear(); put("HOME", dir.path); put("PATH", "/usr/bin:/bin") }
+            val proc = command.start()
+            proc.outputStream.bufferedWriter().use { it.write(RemoteLaunch.preamble("fixture", dir.path, tool.path, emptyList())) }
+            assertTrue(proc.waitFor(15, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(0, proc.exitValue())
+            for (file in listOf("created", ".cache/dsh-android/fixture.pid")) {
+                val mode = java.nio.file.Files.getPosixFilePermissions(dir.resolve(file).toPath())
+                assertEquals("rw-------", java.nio.file.attribute.PosixFilePermissions.toString(mode))
+            }
+        } finally { dir.deleteRecursively() }
     }
 
     @Test fun `handshake skips a login banner and keeps the bytes after it`() {

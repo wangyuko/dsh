@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 // Pre-boot work of the android entry (bundle-android/main.mjs), synchronous and node:-only so
 // it adds next to nothing to cold start. Also the shared reader/writer of the engine-side
 // extension state used by index.js.
@@ -365,25 +366,16 @@ export function prepareBoot(env = process.env) {
     writeJson(p.crash, { ...crash, handled: true, attributedTo: hit?.bundle ?? null })
   }
 
-  // 2. safe mode recorded by another engine build (an older app): its cause may be gone — v0.3.1's
-  //    Extensions page offered 安全模式启动 for a plugin list it merely could not decode. Plugins it
-  //    paused are selected again, once; a plugin that really breaks boot brings safe mode back after
-  //    two more failed boots (those are counted per engine build, below).
+  // 2. A new engine build cannot authorize third-party code. Keep a paused
+  // plugin out of the profile even if a stale manifest still selects it.
   const version = engineVersion(p, env)
   const installed = installedOf(manifest)
-  if (state.safeMode.active === true && version !== '' && state.safeMode.engineVersion !== version) {
-    const paused = Object.entries(state.suspended).filter(([, s]) => s?.reason === 'safe-mode').map(([name]) => name)
-    for (const name of paused) delete state.suspended[name]
-    const saved = Array.isArray(state.safeMode.savedBundles) ? state.safeMode.savedBundles : []
-    const restore = [...saved.filter(n => paused.includes(n)), ...paused.filter(n => !saved.includes(n))].filter(n => installed.includes(n) && !bundles.includes(n))
-    bundles = [...bundles, ...restore]
-    state.safeMode = NO_SAFE_MODE()
-    const zh = /^zh\b/i.test(env.DSH_ANDROID_LOCALE ?? '')
-    notice(state, { kind: 'safe-mode-cleared', code: 'safe-mode-cleared', count: restore.length, message: restore.length === 0 ? '' : zh ? `App 已更新：之前安全模式暂停的 ${restore.length} 个插件已重新启用。` : `App updated: the ${restore.length} plugins paused by safe mode are enabled again.` })
+  settleSafeMode(state, installed)
+  const selected = bundles.filter(n => !isThirdParty(n) || !Object.hasOwn(state.suspended, n))
+  if (selected.length !== bundles.length) {
+    bundles = selected
     changed = true
   }
-  // Nothing paused by safe mode is installed any more (the plugin set is empty): it ended.
-  settleSafeMode(state, installed)
 
   // 3. safe mode: two boots of this engine build in a row never became ready (or the app asks for it:
   //    DSH_ANDROID_SAFE_MODE=1 the user, =crash-loop the app's crash breaker)

@@ -40,7 +40,7 @@ def known(path):
         certificate = Path(__file__).resolve().parents[1] / "release/signer.sha256"
         if certificate.is_file() and re.fullmatch("[a-f0-9]{64}", certificate.read_text().strip()):
             installed = inspect(path)
-            if (installed.package == "app.dsh.harness.stable" and installed.version >= 31
+            if (installed.package == "app.dsh.harness.stable" and installed.version >= 32
                     and installed.signer == certificate.read_text().strip()):
                 print("DSH Stable", installed.package, installed.version, installed.signer)
                 return installed

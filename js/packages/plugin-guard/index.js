@@ -473,17 +473,28 @@ export function apply(ctx, config = {}) {
     // A fresh child can send the task to a different provider. A named route
     // requires its own interactive approval, independent of file permissions.
     const explicitRoute = exec.name === 'subagent' && (exec.arguments?.provider !== undefined || exec.arguments?.model !== undefined)
-    if (explicitRoute && (decision?.kind === 'allow' || decision?.kind === 'ask')) {
-      if (!ctx.get('approval')?.request || !exec.agent?.session?.id)
+    if (explicitRoute) {
+      if (decision?.kind === 'deny' || decision?.kind === 'cancel') return decision
+      if (!['allow', 'ask'].includes(decision?.kind) || typeof ctx.get('approval')?.request !== 'function' || !exec.agent?.session?.id)
         return { kind: 'deny', reason: 'An interactive approval channel is required for a separate model.' }
       if (unattended || exec.agent.session.header?.parentSession !== undefined)
         return { kind: 'deny', reason: 'Only an interactive root conversation may choose a child model. Report this limitation.' }
       // Check before displaying a card. The upstream tool checks again at launch.
-      const { provider, model } = exec.arguments
-      const routes = ctx.get('subagentModelSelection')?.allowedRoutes()
-      if (!routes?.some(r => r.provider === provider && r.model === model))
+      const { provider, model, prompt } = exec.arguments
+      const sessionId = exec.agent.session.id
+      const allowed = () => ctx.get('subagentModelSelection')?.allowedRoutes()?.some(r => r.provider === provider && r.model === model)
+      if (!allowed())
         return { kind: 'deny', reason: 'This child model is not allowed. Use the conversation model or report that independent review is unavailable.' }
-      ask = { kind: 'ask', reason: `subagent → ${provider}/${model}\n${argText({ prompt: exec.arguments.prompt })}` }
+      if (preset === PRESETS.readOnly) return { kind: 'deny', reason: readOnlyRefusal(exec.name) }
+      ask = { kind: 'ask', reason: `subagent → ${provider}/${model}\n${argText({ prompt })}` }
+      const outcome = await resolveAsk(exec, ask, { root, unattended, preset })
+      if (outcome.kind !== 'allow') return outcome
+      // The user can change a permission or remove a route while the approval card is open.
+      if (exec.signal?.aborted || exec.agent?.session?.id !== sessionId || exec.agent.session.header?.parentSession !== undefined ||
+          exec.arguments?.provider !== provider || exec.arguments?.model !== model || exec.arguments?.prompt !== prompt ||
+          presets.get(root) === PRESETS.readOnly || isUnattended(root) || !allowed())
+        return { kind: 'deny', reason: 'Child model authorization changed. Request a fresh approval.' }
+      return outcome
     } else if (decision?.kind === 'ask') ask = decision
     else if (decision?.kind === 'allow' && askTools.has(exec.name)) {
       if (autoAllowed(exec, preset, unattended)) return decision

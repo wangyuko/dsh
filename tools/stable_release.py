@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = "app.dsh.harness.stable"
 PIN = ROOT / "release/signer.sha256"
 ALIAS = "dsh-stable"
-FIRST_CODE = 31
+FIRST_CODE = 32
 OLD = {
     "f25bc886ae2ca6a599eb25165da11a5e0e65981c71a506a3e39b5ba8f1fa87f0",
     "157471b8b2ede8e5f309a68a3e47ac2616846b372a9aa7c7a6586dd0917b494d",

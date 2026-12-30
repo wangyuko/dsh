@@ -1,3 +1,4 @@
+// Modified by the independent DSH project. See MODIFICATIONS.md.
 package io.github.jackwener.dsh.core.data
 
 import kotlinx.serialization.json.Json
@@ -67,7 +68,7 @@ class MigrationTest {
             val step = Migrations.ALL.firstOrNull { it.startVersion == v } ?: error("no migration from $v")
             v = step.endVersion
         }
-        assertFalse("v2 databases must be migrated", 2 in Migrations.DESTRUCTIVE_FROM)
+        assertEquals(DB_VERSION, v)
     }
 
     @Test fun `2 to 3 adds modeId and keeps every conversation`() {

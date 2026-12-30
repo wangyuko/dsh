@@ -186,6 +186,8 @@ grep -q 'sdkExtensions' "$NM/@deepseek-ai/dsh-sdk-jsonrpc-server/lib/index.js" |
 grep -q 'expose-internals' "$NM/node-addon-require-builtin/lib/index.js" || die "require-builtin patch missing"
 grep -q 'promptTimeZone(params.timeZone)' "$NM/@deepseek-ai/dsh-sdk-jsonrpc-server/lib/index.js" || die "SDK prompt time-zone support missing"
 grep -q 'js patch 25' "$NM/@deepseek-ai/dsh-sdk-jsonrpc-server/lib/index.js" || die "SDK plugin-command query patch (25) missing"
+grep -q 'DSH-Android patch 27' "$NM/@deepseek-ai/dsh-util-file-operations/lib/index.js" || die "private creation mode missing"
+grep -q 'DSH-Android patch 27' "$NM/@deepseek-ai/dsh-exec-host/lib/daemon.js" || die "execution host private creation mode missing"
 grep -q 'linkFile: link' "$NM/@deepseek-ai/dsh-fs-local/lib/index.js" || die "fs-local hard-link fallback (patch 05) missing"
 grep -q 'ownedAncestor' "$NM/@deepseek-ai/dsh-attachment-local/lib/index.js" || die "attachment directory-sync patch (13) missing"
 [[ -f "$NM/@deepseek-ai/dsh-time-context/package.json" && -f "$NM/@deepseek-ai/dsh-tool-ask-user/package.json" ]] || die "time-context / ask-user packages missing"

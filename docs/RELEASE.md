@@ -1,7 +1,7 @@
 <!-- Modified by the independent DSH project. See MODIFICATIONS.md. -->
 # DSH Stable 签名与更新
 
-固定包名 `app.dsh.harness.stable`，首个候选为 0.3.13（31）。**只有 release/signer.sha256 中登记的当前证书才可签发稳定版。** 初始值 `UNCONFIGURED` 会阻止签发及发布。不要把未签名候选当作安装包。旧 0.3.11 和 0.3.12 预览证书不能用于此渠道。首次安装须保留旧应用，参见[数据保留指南](PRESERVE-DATA.md)。
+固定包名 `app.dsh.harness.stable`，0.3.13（31）仅做分支验证，未签发。新候选为 0.3.14（32），首个正式发行号锁定为 32。**只有 release/signer.sha256 中登记的当前证书才可签发稳定版。** 初始值 `UNCONFIGURED` 会阻止签发及发布。不要把未签名候选当作安装包。旧 0.3.11 和 0.3.12 预览证书不能用于此渠道。首次安装须保留旧应用，参见[数据保留指南](PRESERVE-DATA.md)。
 
 ## 一次性准备，由发行人完成
 
@@ -51,7 +51,7 @@ python3 -B tools/stable_release.py sign "$key" "$copy" "$work" --sha256 "$digest
 6. 对已审核的签名包运行下列发布命令。仅在准备正式公开时输入完整标签确认。工具重新下载经过核验的 CI 产物，逐项比对签名前后的 APK 内容，校验 16 KB 对齐、签名和历史版本。上传草稿后核对全部 GitHub 摘要并再次检查 main。通过后正式发布，回读标签和所有资产。若遇到网络中断，先核对草稿、标签、下载摘要与发布状态，不自动重试写入或覆盖资产。
 
 ```bash
-python3 -B tools/publish_stable.py publish "$RUN" "$work/DSH-Stable-0.3.13-arm64.apk"
+python3 -B tools/publish_stable.py publish "$RUN" "$work/DSH-Stable-0.3.14-arm64.apk"
 ```
 
 发布包含 APK、SHA-256、公开证书指纹、第三方声明和 update.json。稳定版读取本仓库 latest Release 的更新清单。新的稳定包必须有相同包名、更高版本号、相同当前证书和匹配的文件摘要。安装仍由 Android 和用户确认。正式版本名变化时同步调整上述文件名。

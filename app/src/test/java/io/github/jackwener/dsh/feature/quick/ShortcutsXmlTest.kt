@@ -13,11 +13,22 @@ class ShortcutsXmlTest {
     private val res = File("src/main/res")
 
     @Test fun shortcutsMatchTheTrampoline() {
-        val xml = File(res, "xml/shortcuts.xml").readText()
+        checkShortcuts(File(res, "xml/shortcuts.xml"), "app.dsh.harness.stable")
+    }
+
+    @Test fun debugShortcutsOnlyLaunchDebugBuild() {
+        val debugId = io.github.jackwener.dsh.BuildConfig.APPLICATION_ID
+        assertEquals("app.dsh.harness.stable.debug", debugId)
+        checkShortcuts(File("src/debug/res/xml/shortcuts.xml"), debugId)
+    }
+
+    private fun checkShortcuts(resource: File, targetPackage: String) {
+        val xml = resource.readText()
         val shortcuts = Regex("""<shortcut\b(.*?)</shortcut>""", RegexOption.DOT_MATCHES_ALL).findAll(xml).map { it.groupValues[1] }.toList()
         fun attr(block: String, name: String) = Regex("""android:$name="([^"]+)"""").find(block)?.groupValues?.get(1)
+        assertEquals(ShortcutActivity.SHORTCUT_IDS.size, shortcuts.size)
         val byAction = shortcuts.associate { s ->
-            assertEquals(io.github.jackwener.dsh.BuildConfig.APPLICATION_ID, attr(s, "targetPackage"))
+            assertEquals(targetPackage, attr(s, "targetPackage"))
             assertEquals(ShortcutActivity::class.java.name, attr(s, "targetClass"))
             attr(s, "action") to attr(s, "shortcutId")
         }

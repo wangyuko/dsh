@@ -27,6 +27,13 @@ class ApkCheckTest {
         assertFalse(ApkCheck.sameSigner(Signers(setOf(release, debug), emptyList()), single(release)))
     }
 
+    @Test fun missingCurrentCertificateCannotUseLineage() {
+        val historyOnly = Signers(emptySet(), listOf(release))
+        assertFalse(ApkCheck.manifestSignerMatches(historyOnly, release))
+        assertFalse(ApkCheck.sameSigner(single(release), historyOnly))
+        assertEquals(ApkProblem.OtherSigner, ApkCheck.verdict(own, 22, historyOnly, own, 21, 22, single(release)))
+    }
+
     @Test fun verdictChecksPackageVersionAndSigner() {
         fun v(pkg: String? = own, code: Long? = 22, signers: Signers? = single(release), expected: Long = 22) =
             ApkCheck.verdict(pkg, code, signers, own, installedCode = 21, expectedCode = expected, installed = single(release))

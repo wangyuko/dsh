@@ -26,7 +26,7 @@ chmod 600 "$key" "$copy"
 python3 -B tools/stable_release.py recover "$key" "$copy"
 ```
 
-4. 用 `keytool -list -v -keystore "$key" -alias dsh-stable` 在本机独立核对 SHA-256。只将验证通过的 **64 位小写十六进制公开指纹** 写入 [release/signer.sha256](../release/signer.sha256)，并记录备份实测成功的日期。不得上传密钥文件、密码、私密恢复材料或终端截图。把公开指纹另外记录在可信的发行记录中。保护 main、工作流和签名校验文件的变更权限。审核首个身份和备份恢复情况后才合并。
+4. 用 `keytool -list -v -keystore "$key" -alias dsh-stable` 在本机独立核对 SHA-256。只将验证通过的 **64 位小写十六进制公开指纹** 写入 [release/signer.sha256](../release/signer.sha256)，该文件只允许一行指纹。把备份实测成功的日期单独记录在发行审核记录中。不得上传密钥文件、密码、私密恢复材料或终端截图。把公开指纹另外记录在可信的发行记录中。保护 main、工作流和签名校验文件的变更权限。审核首个身份和备份恢复情况后才合并。
 
 ## 每次更新
 
@@ -40,10 +40,11 @@ mkdir -p "$HOME/DSH-candidates"
 python3 -B tools/publish_stable.py prepare "$RUN" "$work"
 ```
 
-4. 将候选目录复制到受控签名机，在相同提交的干净检出中执行以下操作。签名机可离线。核对传输后的 candidate.apk 与上一步输出的摘要，核实源代码、提交号及证书。确认本次恢复副本来自真实备份。不要从候选目录执行代码。
+4. 将候选目录复制到受控签名机的本机私有目录（文件系统需支持硬链接），在相同提交的干净检出中执行以下操作。签名机可离线。从联网发布机的 prepare 终端独立记录 APK 的 64 位 SHA-256 和提交号。不要从传输过来的候选目录读取核对值。核实源代码、提交号及证书。确认本次恢复副本来自真实备份。不要从候选目录执行代码。
 
 ```bash
-python3 -B tools/stable_release.py sign "$key" "$copy" "$work"
+read -r -p '输入 prepare 终端显示的 APK SHA-256 值 ' digest
+python3 -B tools/stable_release.py sign "$key" "$copy" "$work" --sha256 "$digest"
 ```
 
 5. 在独立 ARM64 测试设备安装上一个稳定版，使用虚拟文件、测试会话和停用的规则验证覆盖安装后数据仍在。首次发行需验证与两款历史包并存。检查登录回调、快捷方式、工作目录、模型授权、更新入口。不要用真实用户数据做测试。将**已签名 APK**复制回联网机，密钥和恢复副本始终留在发行人处。

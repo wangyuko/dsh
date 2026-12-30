@@ -16,8 +16,8 @@ data class Signers(val current: Set<String>, val history: List<String>) {
     companion object {
         fun of(info: PackageInfo): Signers? {
             val s = info.signingInfo ?: return null
-            return if (s.hasMultipleSigners()) Signers(s.apkContentsSigners.map(::sha256).toSet(), emptyList())
-            else s.signingCertificateHistory.map(::sha256).let { h -> Signers(setOfNotNull(h.lastOrNull()), h) }
+            val current = s.apkContentsSigners?.map(::sha256)?.toSet()?.takeIf { it.isNotEmpty() } ?: return null
+            return Signers(current, s.signingCertificateHistory?.map(::sha256).orEmpty())
         }
 
         fun sha256(sig: Signature): String = MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
@@ -61,10 +61,9 @@ object ApkCheck {
         val installed = installed(context) ?: return ApkProblem.Unreadable
         val pm = context.packageManager
         val info = runCatching { pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES) }.getOrNull()
-        // Some builds leave signingInfo empty for archives; the legacy field still names the signer.
-        val signers = info?.let(Signers::of) ?: runCatching {
-            @Suppress("DEPRECATION") pm.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNATURES)?.signatures
-        }.getOrNull()?.takeIf { it.isNotEmpty() }?.map(Signers::sha256)?.let { Signers(it.toSet(), if (it.size == 1) it else emptyList()) }
+        // Legacy signatures may identify the oldest certificate in a rotation lineage.
+        // If Android cannot report the current APK signers, refuse this update.
+        val signers = runCatching { info?.let(Signers::of) }.getOrNull()
         return verdict(info?.packageName, info?.longVersionCode, signers, context.packageName, installedVersionCode(context), expectedCode, installed)
     }
 

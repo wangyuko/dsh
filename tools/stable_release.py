@@ -6,6 +6,7 @@ from pathlib import Path
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -176,27 +177,43 @@ def recovery(key, backup):
         return actual
 
 
-def sign(directory, key, backup):
-    expected = pin()
+def verified_copy(directory, source, expected, digest):
+    require(re.fullmatch("[0-9a-f]{64}", digest), "Supply the SHA-256 from the trusted prepare terminal")
     receipt = (directory / "approval.txt").read_text().splitlines()
     require(len(receipt) == 4 and receipt[0] == expected and receipt[1].isdigit()
-            and int(receipt[1]) < project_version().code and receipt[2].isdigit()
-            and receipt[3] == sha(directory / "candidate.apk"), "Use the prepared main candidate")
-    require(recovery(key, backup) == expected, "Unenrolled signer")
-    source = directory / "candidate.apk"
+            and FIRST_CODE - 1 <= int(receipt[1]) < project_version().code and receipt[2].isdigit()
+            and receipt[3] == digest, "Use the prepared main candidate")
     require((directory / "candidate.commit").read_text().strip() ==
             output("git", "-C", ROOT, "rev-parse", "HEAD"), "Use the tested main checkout")
-    require((directory / "candidate.sha256").read_text().strip() == sha(source) + "  candidate.apk",
+    require(not output("git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"),
+            "Use a clean checkout")
+    require((directory / "candidate.sha256").read_text().strip() == digest + "  candidate.apk",
             "Candidate hash mismatch")
-    candidate(source)
+    original = directory / "candidate.apk"
+    require(original.is_file() and not original.is_symlink() and original.stat().st_size < 300_000_000,
+            "Invalid candidate file")
+    shutil.copyfile(original, source)
+    require(sha(source) == digest, "Candidate hash mismatch")
+
+
+def sign(directory, key, backup, digest):
+    expected = pin()
     target = directory / project_version().asset
     require(not target.exists(), "Output already exists")
-    with tempfile.TemporaryDirectory(dir=directory) as temp:
-        result = Path(temp) / "signed.apk"
+    # Keep the exact checked bytes on the signing machine throughout all password prompts.
+    with tempfile.TemporaryDirectory() as temp:
+        source, result = Path(temp) / "unsigned.apk", Path(temp) / "signed.apk"
+        verified_copy(directory, source, expected, digest)
+        candidate(source)
+        require(recovery(key, backup) == expected, "Unenrolled signer")
         sign_apk(source, key, result)
         require(signed(result, expected) == project_version(), "Version mismatch")
         check_package(result)
-        os.link(result, target)
+        with tempfile.TemporaryDirectory(dir=directory) as staging:
+            ready = Path(staging) / "ready.apk"
+            shutil.copyfile(result, ready)
+            require(sha(ready) == sha(result), "Output hash mismatch")
+            os.link(ready, target)
     print(target.name, sha(target))
 
 
@@ -210,6 +227,7 @@ def main():
         cmd.add_argument("restored_copy", type=Path)
         if action == "sign":
             cmd.add_argument("directory", type=Path)
+            cmd.add_argument("--sha256", required=True, help="APK digest independently recorded at prepare")
     args = arg.parse_args()
     if args.cmd == "candidate":
         candidate(args.apk)
@@ -217,7 +235,7 @@ def main():
     elif args.cmd == "recover":
         recovery(args.key, args.restored_copy)
     else:
-        sign(args.directory, args.key, args.restored_copy)
+        sign(args.directory, args.key, args.restored_copy, args.sha256)
 
 
 if __name__ == "__main__":

@@ -56,7 +56,7 @@ import javax.inject.Singleton
  * 用浏览器登录 ([signInWithBrowser], #49): providers that refuse embedded WebViews (Google's
  * `disallowed_useragent`) get the whole flow in a real browser instead ([browserRequests],
  * opened by MainActivity as a Custom Tab). The engine side is the same: Platform redirects that
- * browser to the loopback callback, and the completion page's `app.dsh.harness.stable://account` link
+ * browser to the loopback callback, and the completion page's `app.dsh.harness.experimental://account` link
  * returns to MainActivity ([onSignInReturned]).
  */
 @Singleton
@@ -191,7 +191,7 @@ class AccountRepository @Inject constructor(
 
     /**
      * The sign-in page reached the engine's completion page, which navigates to
-     * `app.dsh.harness.stable://account/login?result=…`: close the screen and re-read the account state
+     * `app.dsh.harness.experimental://account/login?result=…`: close the screen and re-read the account state
      * (the attempt's own stream frames normally got there first).
      */
     fun onSignInReturned() {

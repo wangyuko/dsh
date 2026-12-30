@@ -236,5 +236,5 @@
       config:
         locale: !!js "process.env.DSH_ANDROID_LOCALE || ''"
         # The completion page in the in-app sign-in WebView opens this app link.
-        appScheme: !!js "process.env.DSH_ANDROID_PACKAGE || 'app.dsh.harness.stable'"
+        appScheme: !!js "process.env.DSH_ANDROID_PACKAGE || 'app.dsh.harness.experimental'"
         appPackage: !!js "process.env.DSH_ANDROID_PACKAGE || ''"

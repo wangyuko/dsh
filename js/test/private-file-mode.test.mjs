@@ -18,7 +18,7 @@ async function fixture(t, mask) {
   return {
     file,
     mode: async () => (await fs.stat(file)).mode & 0o777,
-    write: (content, expected) => fileOperation({ op: 'write', path: file, display: file, content, expected, basisMaxBytes: 1024 }, env)
+    write: (content, expected, createMode = 0o644) => fileOperation({ op: 'write', path: file, display: file, content, options: { createMode, expected }, basisMaxBytes: 1024 }, env)
   }
 }
 
@@ -53,4 +53,21 @@ test('the embedded execution host uses the same private write path', async () =>
     return src.slice(start, end)
   }
   assert.equal(excerpt(daemon), excerpt(common))
+})
+
+test('alpha: owner execute survives, no new group or world bits', async t => {
+  const f = await fixture(t, 0)
+  await f.write('executable', { kind: 'createIfAbsent' }, 0o777)
+  assert.equal(await f.mode(), 0o700)
+  await assert.rejects(f.write('bad replacement', { kind: 'replaceIfVersion', version: 'stale' }))
+  assert.equal(await fs.readFile(f.file, 'utf8'), 'executable')
+})
+
+test('alpha: missing mode, legacy guards and unsafe mode bits fail before writing', async t => {
+  const { file } = await fixture(t, 0)
+  const request = { op: 'write', path: file, display: file, content: 'test', basisMaxBytes: 1024 }
+  for (const extra of [{}, { expected: { kind: 'createIfAbsent' } }, { options: { createMode: 0o4777 } }]) {
+    await assert.rejects(fileOperation({ ...request, ...extra }, env), /createMode/)
+  }
+  await assert.rejects(fs.stat(file), { code: 'ENOENT' })
 })

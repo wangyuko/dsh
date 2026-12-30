@@ -2,7 +2,7 @@
 # Modified by the independent DSH project. See MODIFICATIONS.md.
 """Writes the in-app updater's update.json (format 1) for a built, signed release APK.
 
-The app reads it from the release asset `update.json` and from `update/latest.json` in the
+The app reads it from the release asset `update.json` and from `update/experimental.json` in the
 repository (core/update/UpdateManifest.kt); docs/RELEASE.md has the release steps.
 
   tools/make-update-manifest.py app/build/outputs/apk/release/app-release.apk \\
@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGE = "app.dsh.harness.stable"
+PACKAGE = "app.dsh.harness.experimental"
 
 
 def die(msg):
@@ -136,14 +136,16 @@ def main():
     pkg, code, name, min_sdk = badging(find_tool("aapt2", a.aapt2, "AAPT2"), a.apk)
     if pkg != PACKAGE:
         die(f"package is {pkg}, not {PACKAGE}")
-    public_pin = (ROOT / "release/signer.sha256").read_text().strip()
+    public_pin = (ROOT / "release/experimental-signer.sha256").read_text().strip()
     if not re.fullmatch("[0-9a-f]{64}", public_pin) or public_pin != a.expect_signer.replace(":", "").lower():
-        die("stable public certificate pin missing or different")
+        die("experimental public certificate pin missing or different")
     signer = signer_sha256(find_tool("apksigner", a.apksigner, "APKSIGNER"), a.apk)
     if signer != a.expect_signer.replace(":", "").lower():
         die(f"signer {signer} is not the expected {a.expect_signer}")
     asset = a.name or a.apk.name
-    tag = a.tag or f"v{name}"
+    tag = a.tag or f"experimental-v{name}"
+    if tag != f"experimental-v{name}" or asset != f"DSH-Experimental-{name}-arm64.apk" or a.repo != "wangyuko/dsh" or a.url:
+        die("unexpected experimental release URL")
     urls = [f"https://github.com/{a.repo}/releases/download/{tag}/{asset}"] + a.url
     for u in urls:
         if not u.startswith("https://"):

@@ -82,22 +82,35 @@ class UpdateManifestTest {
     @Test fun releaseSourcesBelongToThisDistribution() {
         val repo = io.github.jackwener.dsh.BuildConfig.RELEASE_REPO
         val pkg = io.github.jackwener.dsh.BuildConfig.APPLICATION_ID
-        val f = File("../update/latest.json")
+        val f = File("../update/experimental.json")
         assertTrue(pkg != "io.github.jackwener.dsh")
         assertTrue(!repo.equals("jackwener/DSH-Android", ignoreCase = true))
         if (repo.isEmpty()) {
             assertTrue(UpdateManifest.SOURCES.isEmpty())
         } else {
-            assertEquals("https://github.com/$repo/releases/latest/download/update.json", UpdateManifest.SOURCES.first())
+            assertEquals("https://raw.githubusercontent.com/$repo/refs/heads/release/experimental/update/experimental.json", UpdateManifest.SOURCES.first())
             assertTrue(UpdateManifest.SOURCES.all { it.startsWith("https://") && it.contains("/$repo") })
         }
         // There is no public update feed until the first independently signed release.
         if (f.isFile) {
-            val m = UpdateManifest.parse(f.readText(), pkg)
+            val m = UpdateManifest.parse(f.readText(), pkg.removeSuffix(".debug"))
             assertTrue(m.signerSha256 != signer)
             assertTrue(m.notes.keys.containsAll(listOf("zh", "en")))
-            if (repo.isNotEmpty()) assertTrue(m.apk.urls.first().startsWith("https://github.com/$repo/releases/download/v${m.versionName}/"))
+            if (repo.isNotEmpty()) assertTrue(m.apk.urls.first().startsWith("https://github.com/$repo/releases/download/experimental-v${m.versionName}/"))
         }
+    }
+
+    @Test fun experimentalChannelNeverOffersStableAssets() {
+        val pkg = "app.dsh.harness.experimental"
+        val repo = io.github.jackwener.dsh.BuildConfig.RELEASE_REPO
+        val asset = "DSH-Experimental-0.3.4-arm64.apk"
+        val url = "https://github.com/$repo/releases/download/experimental-v0.3.4/$asset"
+        val text = manifest(urls = """["$url"]""").replace("io.github.jackwener.dsh", pkg)
+            .replace("\"a.apk\"", "\"$asset\"")
+        assertEquals("$.packageName", invalidAt(text.replace(pkg, "app.dsh.harness.stable"), pkg))
+        assertEquals("$.packageName", invalidAt(text.replace("packageName", "otherName"), pkg))
+        assertEquals("$.apk.urls", invalidAt(text.replace("experimental-v", "stable-v"), pkg))
+        if (repo.isNotEmpty()) assertEquals(listOf(url), UpdateManifest.parse(text, pkg).apk.urls)
     }
 
     @Test fun policyChecksOncePerDay() {

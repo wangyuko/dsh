@@ -13,12 +13,12 @@ class ShortcutsXmlTest {
     private val res = File("src/main/res")
 
     @Test fun shortcutsMatchTheTrampoline() {
-        checkShortcuts(File(res, "xml/shortcuts.xml"), "app.dsh.harness.stable")
+        checkShortcuts(File(res, "xml/shortcuts.xml"), "app.dsh.harness.experimental")
     }
 
     @Test fun debugShortcutsOnlyLaunchDebugBuild() {
         val debugId = io.github.jackwener.dsh.BuildConfig.APPLICATION_ID
-        assertEquals("app.dsh.harness.stable.debug", debugId)
+        assertEquals("app.dsh.harness.experimental.debug", debugId)
         checkShortcuts(File("src/debug/res/xml/shortcuts.xml"), debugId)
     }
 

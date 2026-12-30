@@ -9,7 +9,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 licenses = root / "app/src/main/assets/licenses"
-package = "app.dsh.harness.stable"
+package = "app.dsh.harness.experimental"
 
 
 def require(ok, message):
@@ -76,13 +76,14 @@ require(targets and set(targets) == {package}, "shortcut packages")
 debug_shortcuts = read("app/src/debug/res/xml/shortcuts.xml")
 require(debug_shortcuts == read("app/src/main/res/xml/shortcuts.xml").replace(package, package + ".debug"), "debug shortcut targets")
 require('applicationIdSuffix = ".debug"' in gradle, "debug package")
-pin = read("release/signer.sha256").strip()
+pin = read("release/experimental-signer.sha256").strip()
 require(pin == "UNCONFIGURED" or re.fullmatch("[0-9a-f]{64}", pin), "public certificate pin")
-workflow = read(".github/workflows/stable-candidate.yml")
+require(pin == "UNCONFIGURED" or pin != read("release/signer.sha256").strip(), "shared signing identity")
+workflow = read(".github/workflows/experimental-candidate.yml")
 require("contents: read" in workflow and "write" not in workflow and "secrets." not in workflow
         and "dsh.releaseRepo=wangyuko/dsh" in workflow and "gh release" not in workflow, "read-only candidate")
-if (root / "update/latest.json").exists():
-    manifest = load("update/latest.json")
+if (root / "update/experimental.json").exists():
+    manifest = load("update/experimental.json")
     require(manifest["packageName"] == package and manifest["signerSha256"] == pin and
             re.fullmatch("[0-9a-f]{64}", manifest["signerSha256"]) and
             "jackwener/dsh-android" not in str(manifest["apk"]["urls"]).lower(),

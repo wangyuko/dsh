@@ -1,9 +1,9 @@
 <!-- Modified by the independent DSH project. See MODIFICATIONS.md. -->
 # DSH
 
-**0.3.14 稳定渠道准备中** · [内核升级与安全复核](docs/HARNESS-RC2.md)。首次安装请保留旧版，私有数据不会自动迁移。参见[长期签名与发布](docs/RELEASE.md)、[数据保留](docs/PRESERVE-DATA.md)和[审核记录](docs/STABLE-REVIEW.md)。
+**0.3.15 实验渠道候选，未签名** · [内核升级与安全复核](docs/HARNESS-ALPHA.md)。首次安装请保留旧版，私有数据不会自动迁移。参见[长期签名与发布](docs/RELEASE.md)、[数据保留](docs/PRESERVE-DATA.md)和[审核记录](docs/HARNESS-ALPHA.md)。
 
-[0.3.12 独立预览版说明](docs/PREVIEW-0.3.12.md) · [安全复审](docs/SECURITY-REVIEW-0.3.12.md)。预览包使用 app.dsh.harness.preview0312，可与旧版并存。下面的应用 ID 为正式构建默认值。
+[0.3.12 独立预览版说明](docs/PREVIEW-0.3.12.md) · [安全复审](docs/SECURITY-REVIEW-0.3.12.md)。预览包使用 app.dsh.harness.preview0312，可与旧版并存。下面的应用 ID 为实验构建默认值。
 
 DSH Harness 是一款独立维护的 Android 智能助手。它在手机上运行 DeepSeek Harness，可在用户授权后整理文件、操作应用、调用工具，也能通过 SSH 连接远程工作区。
 
@@ -12,16 +12,16 @@ DSH Harness 是一款独立维护的 Android 智能助手。它在手机上运�
 | 项目 | 说明 |
 | --- | --- |
 | 系统 | Android 10 及以上，ARM64 |
-| 应用 | DSH Stable，固定应用 ID 为 `app.dsh.harness.stable` |
-| 引擎 | [DeepSeek Harness 0.4.0-rc.2](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.0-rc.2)，候选版 |
+| 应用 | DSH Experimental，固定应用 ID 为 `app.dsh.harness.experimental` |
+| 引擎 | [DeepSeek Harness 0.4.1-alpha.1](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.1-alpha.1)，Alpha 版 |
 | 运行时 | Node.js 24.24.0 |
-| 分发 | 稳定渠道只接受固定证书和递增版本号。正式签名前仅提供未签名测试候选。 |
+| 分发 | 实验渠道只接受固定证书和递增版本号。正式签名前仅提供未签名测试候选。 |
 
 ## 使用前
 
 可用 DeepSeek 账号或自行配置的模型服务。模型会收到任务需要的内容，包括你选择的文件或授权读取的屏幕文字。建议先从只读模式开始，按需授予文件、无障碍或通知权限。详见[安全说明](SECURITY.md)。
 
-插件市场的默认目录仍由上游 DSH-Android 维护。安装第三方插件前请核对来源和权限。稳定候选使用本仓库的更新清单。普通开发构建默认关闭更新。
+插件市场的默认目录仍由上游 DSH-Android 维护。安装第三方插件前请核对来源和权限。实验候选使用本仓库的更新清单。普通开发构建默认关闭更新。
 
 ## 多模型协作
 

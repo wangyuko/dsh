@@ -9,13 +9,13 @@ import java.util.Base64
 internal enum class WebNav {
     /** Load it in this WebView. */
     Load,
-    /** `app.dsh.harness.stable://account/…` (directly or as an `intent:` URL): the sign-in completion page returned to the app. */
+    /** `app.dsh.harness.experimental://account/…` (directly or as an `intent:` URL): the sign-in completion page returned to the app. */
     Returned,
     /** An `intent:` URL for some other app (started without a component, or its fallback URL). */
     IntentUrl,
     /** Another scheme (mailto:, tel:, market:, …): the app that handles it. */
     Outside,
-    /** Swallow it (a `app.dsh.harness.stable:` link that is not the account callback). */
+    /** Swallow it (a `app.dsh.harness.experimental:` link that is not the account callback). */
     Drop,
 }
 
@@ -33,7 +33,7 @@ internal object SignInRouting {
     val APP_SCHEME = io.github.jackwener.dsh.BuildConfig.APPLICATION_ID
     private const val APP_HOST = "account"
 
-    /** The engine's completion link `app.dsh.harness.stable://account/login?result=…` (the scheme is case-insensitive). */
+    /** The engine's completion link `app.dsh.harness.experimental://account/login?result=…` (the scheme is case-insensitive). */
     fun isCallback(uri: Uri?): Boolean = uri != null && uri.scheme?.lowercase() == APP_SCHEME && uri.encodedAuthority?.lowercase() == APP_HOST && uri.encodedPath == "/login"
 
     fun route(uri: Uri): WebNav = when (uri.scheme?.lowercase()) {
@@ -64,7 +64,7 @@ internal object SignInRouting {
         return intent.`package`?.takeIf { PACKAGE_NAME.matches(it) }?.let { "market://details?id=$it" }
     }
 
-    /** `intent://account/login?…#Intent;scheme=app.dsh.harness.stable;package=…;end` (what the engine's completion page opens). */
+    /** `intent://account/login?…#Intent;scheme=app.dsh.harness.experimental;package=…;end` (what the engine's completion page opens). */
     fun isCallbackIntent(url: String): Boolean {
         val intent = runCatching { Intent.parseUri(url, Intent.URI_INTENT_SCHEME) }.getOrNull() ?: return false
         return isCallback(intent.data)

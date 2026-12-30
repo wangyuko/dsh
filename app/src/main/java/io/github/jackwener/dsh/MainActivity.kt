@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * `app.dsh.harness.stable://account/login?result=…` from the engine's sign-in completion page when it was
+     * `app.dsh.harness.experimental://account/login?result=…` from the engine's sign-in completion page when it was
      * opened in a browser (用浏览器登录's Custom Tab, or the copied sign-in link); the in-app
      * screen intercepts it itself.
      */

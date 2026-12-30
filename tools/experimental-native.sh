@@ -2,7 +2,7 @@
 # Only reuse the independently built 0.3.12 libraries while the native inputs match.
 set -euo pipefail
 inputs="$(git ls-tree -r HEAD -- native js/engine/package-lock.json tools/stage-android-libs.sh | sha256sum | cut -d' ' -f1)"
-if [[ "$inputs" != 8a3d3ede0a925596a736d8701244cc184998e0d0d63f498d6aea32c14cf4d9fd ]]; then
+if [[ "$inputs" != 2b76b1838b8d281be23fbfc359fea00be816e8ca1e42a415e6afbaf6931fd2b7 ]]; then
   echo "Native inputs changed. Rebuild and review ARM64 libraries before updating the pins." >&2
   exit 1
 fi

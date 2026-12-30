@@ -13,8 +13,8 @@ import unittest
 import zipfile
 from unittest.mock import patch
 
-import stable_release as s
-import publish_stable as p
+import experimental_release as s
+import publish_experimental as p
 
 
 class IdentityTests(unittest.TestCase):
@@ -35,41 +35,41 @@ class IdentityTests(unittest.TestCase):
             if role == "test":
                 copy = cls.folder / "restored-fixture.p12"
                 shutil.copyfile(store, copy)
-            for code in ([32, 33, 34] if role == "test" else [35]):
+            for code in ([33, 34, 35] if role == "test" else [36]):
                 result = cls.folder / f"signed-{code}.apk"
                 unsigned = s.probe(cls.folder, cls.package, code)
-                subprocess.run([s.sdk() / "apksigner", "sign", "--ks", copy if code == 34 else store,
+                subprocess.run([s.sdk() / "apksigner", "sign", "--ks", copy if code == 35 else store,
                                 "--ks-pass", "env:FIXTURE_PASSWORD", "--v1-signing-enabled", "true",
                                 "--v2-signing-enabled", "true", "--v3-signing-enabled", "true",
                                 "--v4-signing-enabled", "false", "--out", result, unsigned], env=env, check=True)
                 cls.signed[code] = result
                 if p.payload(result) != p.payload(unsigned):
                     raise AssertionError("V1 metadata handling changed")
-        cls.cert = s.signer(cls.signed[32])
+        cls.cert = s.signer(cls.signed[33])
 
     def test_two_consecutive_increases_and_restored_copy(self):
         with patch.object(s, "PACKAGE", self.package):
-            for old, new in [(32, 33), (33, 34)]:
+            for old, new in [(33, 34), (34, 35)]:
                 self.assertEqual(new, s.signed(self.signed[new], self.cert, self.signed[old]).code)
 
     def test_reject_same_or_lower_code(self):
         with patch.object(s, "PACKAGE", self.package):
-            for code in [33, 32]:
+            for code in [34, 33]:
                 with self.assertRaisesRegex(s.Refused, "increase"):
-                    s.signed(self.signed[code], self.cert, self.signed[33])
+                    s.signed(self.signed[code], self.cert, self.signed[34])
 
     def test_wrong_key_or_wrong_package(self):
         with self.assertRaisesRegex(s.Refused, "package"):
-            s.signed(self.signed[32], self.cert)
+            s.signed(self.signed[33], self.cert)
         with patch.object(s, "PACKAGE", self.package):
             with self.assertRaisesRegex(s.Refused, "certificate"):
-                s.signed(self.signed[35], self.cert)
+                s.signed(self.signed[36], self.cert)
             with self.assertRaisesRegex(s.Refused, "certificate"):
-                s.signed(self.signed[33], self.cert, self.signed[35])
+                s.signed(self.signed[34], self.cert, self.signed[36])
 
     def test_tamper(self):
         tampered = self.folder / "damaged.apk"
-        data = bytearray(self.signed[32].read_bytes())
+        data = bytearray(self.signed[33].read_bytes())
         data[60] ^= 1
         tampered.write_bytes(data)
         with self.assertRaises((s.Refused, subprocess.CalledProcessError)):
@@ -95,7 +95,7 @@ class IdentityTests(unittest.TestCase):
             original.write_bytes(b"synthetic")
             digest = s.sha(original)
             approved = folder / "approval.txt"
-            approved.write_text(f"{self.cert}\n31\n123\n{digest}\n")
+            approved.write_text(f"{self.cert}\n32\n123\n{digest}\n")
             (folder / "candidate.sha256").write_text(f"{digest}  candidate.apk\n")
             (folder / "candidate.commit").write_text("reviewed\n")
             dest = folder / "snapshot"
@@ -109,25 +109,25 @@ class IdentityTests(unittest.TestCase):
             with patch.object(s, "output", side_effect=["reviewed", ""]), self.assertRaises(s.Refused):
                 s.verified_copy(folder, folder / "second", self.cert, digest)
             # Replacing the receipt and checksum as well cannot override the external digest.
-            approved.write_text(f"{self.cert}\n31\n123\n{s.sha(original)}\n")
+            approved.write_text(f"{self.cert}\n32\n123\n{s.sha(original)}\n")
             (folder / "candidate.sha256").write_text(f"{s.sha(original)}  candidate.apk\n")
             with self.assertRaises(s.Refused):
                 s.verified_copy(folder, folder / "third", self.cert, digest)
 
-    def test_artifact_from_manual_run_only(self):
+    def test_artifact_from_experimental_run_only(self):
         repo = {"full_name": p.REPO}
-        run = dict(head_repository=repo, repository=repo, head_branch="main", path=p.WORKFLOW,
-                   head_sha="reviewed", event="workflow_dispatch", status="completed", conclusion="success")
+        run = dict(head_repository=repo, repository=repo, head_branch="release/experimental", path=p.WORKFLOW,
+                   head_sha="reviewed", event="push", status="completed", conclusion="success")
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            fixture = self.signed[32]
+            fixture = self.signed[33]
             archive = folder / "transfer.zip"
             with zipfile.ZipFile(archive, "w") as z:
                 z.write(fixture, "candidate.apk")
                 z.writestr("candidate.commit", "reviewed\n")
                 z.writestr("candidate.sha256", s.sha(fixture) + "  candidate.apk\n")
                 z.writestr("notices.zip", b"synthetic")
-            record = dict(id=42, name="stable-unsigned", expired=False, workflow_run={"head_sha": "reviewed"},
+            record = dict(id=42, name="experimental-unsigned", expired=False, workflow_run={"head_sha": "reviewed"},
                           size_in_bytes=archive.stat().st_size, digest="sha256:" + s.sha(archive))
             def download(cmd, stdout, check):
                 self.assertEqual(cmd[-1], f"repos/{p.REPO}/actions/artifacts/42/zip")
@@ -153,18 +153,18 @@ class IdentityTests(unittest.TestCase):
                 (folder / name).mkdir()
             script = Path("tools/make-update-manifest.py")
             (folder / script).write_text((s.ROOT / script).read_text().replace(s.PACKAGE, self.package))
-            (folder / "release/signer.sha256").write_text(self.cert)
+            (folder / "release/experimental-signer.sha256").write_text(self.cert)
             (folder / "release/notes.md").write_text("Synthetic")
             work = folder / "work"
             (work / "notices.zip").write_bytes(b"notices")
-            version = s.Version(32, "0.0.32")
+            version = s.Version(33, "0.0.33")
             apk = folder / version.asset
-            shutil.copyfile(self.signed[32], apk)
-            shutil.copyfile(self.folder / "probe-32.apk", work / "candidate.apk")
+            shutil.copyfile(self.signed[33], apk)
+            shutil.copyfile(self.folder / "probe-33.apk", work / "candidate.apk")
             stack.enter_context(patch.object(s, "ROOT", folder))
             stack.enter_context(patch.object(s, "PACKAGE", self.package))
             stack.enter_context(patch.object(s, "check_package"))  # Fixture has no ARM libraries.
-            stack.enter_context(patch.object(p, "main_head", return_value="reviewed"))
+            stack.enter_context(patch.object(p, "experimental_head", return_value="reviewed"))
             stack.enter_context(patch("sys.stdin.isatty", return_value=True))
             stack.enter_context(patch("builtins.input", return_value=version.tag))
             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
@@ -188,6 +188,7 @@ class IdentityTests(unittest.TestCase):
                     return real_run(cmd, *args, **kwargs)
                 if cmd[1:3] == ["release", "create"]:
                     self.assertIn("--draft", cmd)
+                    self.assertIn("--prerelease", cmd)
                     self.assertEqual(cmd[cmd.index("--target") + 1], "reviewed")
                     self.assertFalse(releases)
                     assets = []
@@ -197,9 +198,10 @@ class IdentityTests(unittest.TestCase):
                     if corrupt:
                         assets[0]["digest"] = "incorrect"
                     releases.append(dict(tag_name=version.tag, target_commitish="reviewed", draft=True,
-                                         prerelease=False, id=42, assets=assets))
+                                         prerelease=True, id=42, assets=assets))
                 elif cmd[1] == "api":
                     self.assertIn("draft=false", cmd)
+                    self.assertIn("make_latest=false", cmd)
                     self.assertIn(f"repos/{p.REPO}/releases/42", cmd)
                     releases[0]["draft"] = False
                     tags.append({"ref": "refs/tags/" + version.tag})
@@ -221,29 +223,29 @@ class IdentityTests(unittest.TestCase):
             manifest = json.loads(uploaded["update.json"])
             self.assertEqual(manifest["signerSha256"], self.cert)
             self.assertEqual(manifest["apk"]["sha256"], s.sha(apk))
-            self.assertEqual(p.history(self.cert, s.Version(33, "0.0.33")), 32)
+            self.assertEqual(p.history(self.cert, s.Version(34, "0.0.34")), 33)
             with self.assertRaisesRegex(s.Refused, "identity"):
-                p.history("1" * 64, s.Version(33, "0.0.33"))
+                p.history("1" * 64, s.Version(34, "0.0.34"))
             with self.assertRaisesRegex(s.Refused, "non-increasing"):
                 p.history(self.cert, version)
 
     def test_history(self):
-        origin = s.Version(32, "0.3.14")
-        newer = s.Version(33, "0.3.15")
+        origin = s.Version(33, "0.3.15")
+        newer = s.Version(34, "0.3.16")
         p.advance(origin, [])
         p.advance(newer, [origin])
-        for new, old in [(origin, [origin]), (newer, []), (origin, [newer]), (s.Version(33, origin.name), [origin]),
-                         (newer, [origin, origin]), (s.Version(34, "0.3.16"), [origin, s.Version(35, "0.3.17")])]:
+        for new, old in [(origin, [origin]), (newer, []), (origin, [newer]), (s.Version(34, origin.name), [origin]),
+                         (newer, [origin, origin]), (s.Version(35, "0.3.17"), [origin, s.Version(36, "0.3.18")])]:
             with self.assertRaises(s.Refused):
                 p.advance(new, old)
 
-    def test_manual_main_only(self):
+    def test_experimental_branch_only(self):
         repo = {"full_name": p.REPO}
-        run = dict(head_repository=repo, repository=repo, head_branch="main", path=p.WORKFLOW,
-                   head_sha="tested", event="workflow_dispatch", status="completed", conclusion="success")
+        run = dict(head_repository=repo, repository=repo, head_branch="release/experimental", path=p.WORKFLOW,
+                   head_sha="tested", event="push", status="completed", conclusion="success")
         p.authorize(run, "tested")
         for key, value in dict(head_repository={"full_name": "untrusted/fork"}, head_branch="feature",
-                               event="push", head_sha="old", path="other", status="queued", conclusion="failure").items():
+                               event="workflow_dispatch", head_sha="old", path="other", status="queued", conclusion="failure").items():
             with self.assertRaises(s.Refused):
                 p.authorize({**run, key: value}, "tested")
 

@@ -21,14 +21,14 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.dsh.harness.stable"
+        applicationId = "app.dsh.harness.experimental"
         val releaseRepo = providers.gradleProperty("dsh.releaseRepo").orNull.orEmpty()
         require(releaseRepo.isEmpty() || releaseRepo == "wangyuko/dsh") { "Unknown update repository" }
         buildConfigField("String", "RELEASE_REPO", "\"$releaseRepo\"")
         minSdk = 29
         targetSdk = 36
-        versionCode = 32
-        versionName = "0.3.14"
+        versionCode = 33
+        versionName = "0.3.15"
         ndk { abiFilters += "arm64-v8a" }
         // Bundled official Shizuku APK (in-app install/update); pinned in tools/fetch-shizuku.sh.
         buildConfigField("String", "SHIZUKU_VERSION", "\"${shizukuPin("VERSION")}\"")

@@ -44,6 +44,13 @@ def known(path):
                     and installed.signer == certificate.read_text().strip()):
                 print("DSH Stable", installed.package, installed.version, installed.signer)
                 return installed
+        certificate = Path(__file__).resolve().parents[1] / "release/experimental-signer.sha256"
+        if certificate.is_file() and re.fullmatch("[a-f0-9]{64}", certificate.read_text().strip()):
+            installed = inspect(path)
+            if (installed.package == "app.dsh.harness.experimental" and installed.version >= 33
+                    and installed.signer == certificate.read_text().strip()):
+                print("DSH Experimental", installed.package, installed.version, installed.signer)
+                return installed
         raise ValueError("文件与已核验发行身份不匹配，无法判定。")
     tag, signer, package, version = entry
     print(tag, package, version, signer)

@@ -1,8 +1,8 @@
-name: Test unsigned stable ARM64
+name: Test unsigned experimental ARM64
 on:
   push:
-    branches: [release/stable-signing]
-  workflow_dispatch:
+    branches: [release/experimental]
+    paths-ignore: ["update/experimental.json"]
 permissions:
   contents: read
 concurrency:
@@ -12,8 +12,7 @@ jobs:
   candidate:
     if: >-
       github.repository == 'wangyuko/dsh' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/release/stable-signing') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+      github.event_name == 'push' && github.ref == 'refs/heads/release/experimental'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -31,6 +30,7 @@ jobs:
       - name: Check distribution and production dependencies
         run: |
           python3 tools/check-distribution.py
+          python3 -B tools/test_dsh_transfer.py
           npm ci --prefix js/engine --ignore-scripts --omit=dev --no-audit --no-fund
           npm audit --prefix js/engine --omit=dev --audit-level=high
           npm audit signatures --prefix js/engine --omit=dev
@@ -47,8 +47,8 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" "build-tools;36.0.0"
           export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
-          bash tools/stable-native.sh
-          python3 -B tools/test_stable_release.py
+          bash tools/experimental-native.sh
+          python3 -B tools/test_experimental_release.py
       - name: Android tests including local SSH and release assembly
         run: |
           export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
@@ -72,14 +72,14 @@ jobs:
       - name: Check unsigned output
         run: |
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
-          python3 -B tools/stable_release.py candidate "$apk"
+          python3 -B tools/experimental_release.py candidate "$apk"
           git rev-parse HEAD > candidate.commit
           cp "$apk" candidate.apk
           sha256sum candidate.apk > candidate.sha256
           zip -q notices.zip LICENSE NOTICE MODIFICATIONS.md THIRD_PARTY.md app/src/main/assets/licenses/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: stable-unsigned
+          name: experimental-unsigned
           retention-days: 10
           if-no-files-found: error
           path: |

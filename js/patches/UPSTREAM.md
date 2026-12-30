@@ -8,7 +8,7 @@ current upstream release; the line numbers in our patches are against the versio
 | Patch | Package (pinned) | Upstream | Android-specific? | Upstreamable |
 |---|---|---|---|---|
 | 14 `llm-lite-transport-cause` | `@snnh/dsh-llm-service-lite` 0.2.1 (vendored) | [snnh/dsh-llm-service-lite](https://github.com/snnh/dsh-llm-service-lite) | no | yes, as is |
-| 15 `http-proxy-exclusion-globs` | `@deepseek-ai/dsh-http-proxy` (dsh 0.4.0-rc.2) | DeepSeek Harness (`@deepseek-ai/dsh-*`) | motivated by Android's exclusion list, behaviour is general | yes |
+| 15 `http-proxy-exclusion-globs` | `@deepseek-ai/dsh-http-proxy` (dsh 0.4.1-alpha.1) | DeepSeek Harness (`@deepseek-ai/dsh-*`) | motivated by Android's exclusion list, behaviour is general | yes |
 | 16 `llm-lite-usage-null-parse-errors` | `@snnh/dsh-llm-service-lite` 0.2.1 | snnh/dsh-llm-service-lite | no | yes, as is |
 | 17 `llm-lite-reasoning-echo-gateway-compat` | `@snnh/dsh-llm-service-lite` 0.2.1 | snnh/dsh-llm-service-lite | no | yes; best split into 3 PRs (below) |
 | 18 `llm-lite-route-headers-model-access` | `@snnh/dsh-llm-service-lite` 0.2.1 | snnh/dsh-llm-service-lite | `userAgent` default is ours; the rest no | yes, as 2 PRs (below) |

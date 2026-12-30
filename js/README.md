@@ -1,7 +1,7 @@
 <!-- Modified by the independent DSH project. See MODIFICATIONS.md. -->
 # js/ — the engine package
 
-DeepSeek Harness (dsh) **0.4.0-rc.2**, installed unmodified from npm and customized only by a dsh bundle (profile
+DeepSeek Harness (dsh) **0.4.1-alpha.1**, installed unmodified from npm and customized only by a dsh bundle (profile
 `android`), five plugins, one vendored third-party LLM adapter and a few patches applied at build time. The app side of the interface is
 [`../docs/ENGINE-CONTRACT.md`](../docs/ENGINE-CONTRACT.md).
 

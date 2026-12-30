@@ -671,7 +671,7 @@ later, or send an SMS twice after a retry). The rules:
   descriptors; unattended-run context; post-turn reflection for the App 经验库 (`experience.js`: one tool-free call
   with the session's model over a ≤3k-char step trace, metered into the budget ledger); dsh `ctx.logger` warnings/errors mirrored to stderr (`[dsh:<name>] warn: …` in
   engine.log); third-party models' reasoning levels for the composer (`android/models/reasoning`, §2).
-- dsh **0.4.0-rc.2** (pinned exactly in `js/engine/package.json`). The profile keeps dsh-sdk-app's `dsh-time-context` and
+- dsh **0.4.1-alpha.1** (pinned exactly in `js/engine/package.json`). The profile keeps dsh-sdk-app's `dsh-time-context` and
   `dsh-tool-ask-user`, and disables `otel` and `llm-pi-ai` (cold start:
   ~1000 → ~500 modules at boot; build-engine prunes the provider SDKs only pi-ai reaches). Third-party models go
   through `llm-service-lite` instead (`@snnh/dsh-llm-service-lite` 0.2.1, MIT, vendored as built in

@@ -2,29 +2,33 @@
 set -euo pipefail
 apk=$1
 export PYTHONOPTIMIZE=0
-[[ -d "$ANDROID_HOME/build-tools/37.0.0" ]]
-export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
+if [[ "${PREFIX:-}" == /data/data/com.termux/files/usr ]]; then
+  export PATH="$PREFIX/bin:$PATH"
+else
+  [[ -d "$ANDROID_HOME/build-tools/37.0.0" ]]
+  export PATH="$ANDROID_HOME/build-tools/37.0.0:$PATH"
+fi
 unzip -tq "$apk"
 zipalign -c -P 16 4 "$apk"
 badging="$(aapt dump badging "$apk")"
-grep -F "package: name='app.dsh.harness.stable'" <<<"$badging"
+grep -F "package: name='app.dsh.harness.experimental'" <<<"$badging"
 grep -Fx "native-code: 'arm64-v8a'" <<<"$badging"
 grep -Fx "sdkVersion:'29'" <<<"$badging"
 grep -F "launchable-activity: name='io.github.jackwener.dsh.MainActivity'" <<<"$badging"
 grep -Fx "targetSdkVersion:'36'" <<<"$badging"
-grep -Fx "application-label:'DSH Stable'" <<<"$badging"
+grep -Fx "application-label:'DSH Experimental'" <<<"$badging"
 manifest="$(aapt dump xmltree "$apk" AndroidManifest.xml)"
 for authority in files workspace shizuku; do
-  grep -F 'android:authorities(' <<<"$manifest" | grep -F '="app.dsh.harness.stable.'"$authority"'"' >/dev/null
+  grep -F 'android:authorities(' <<<"$manifest" | grep -F '="app.dsh.harness.experimental.'"$authority"'"' >/dev/null
 done
-grep -F 'android:scheme(' <<<"$manifest" | grep -F '="app.dsh.harness.stable"' >/dev/null
+grep -F 'android:scheme(' <<<"$manifest" | grep -F '="app.dsh.harness.experimental"' >/dev/null
 if grep -F 'android:scheme(' <<<"$manifest" | grep -F '="dsh-android"' >/dev/null; then exit 1; fi
 # Release resources may have shortened paths. Resolve the actual path from the resource table.
 shortcuts="$(aapt2 dump resources "$apk" | awk '$1=="resource" && $3=="xml/shortcuts" { getline; print $3 }')"
 [[ "$shortcuts" == res/*.xml ]]
 targets="$(aapt dump xmltree "$apk" "$shortcuts" | grep -F 'android:targetPackage(')"
 test "$(wc -l <<<"$targets")" -eq 3
-test "$(grep -Fc '="app.dsh.harness.stable"' <<<"$targets")" -eq 3
+test "$(grep -Fc '="app.dsh.harness.experimental"' <<<"$targets")" -eq 3
 python3 - "$apk" "$(cd "$(dirname "$0")/.." && pwd)" <<'PY'
 import hashlib, io, json, re, struct, sys, zipfile
 from pathlib import Path

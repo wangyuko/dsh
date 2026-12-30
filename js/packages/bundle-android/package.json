@@ -26,7 +26,7 @@
     }
   },
   "engines": {
-    "dsh": "0.4.0-rc.2"
+    "dsh": "0.4.1-alpha.1"
   },
   "dependencies": {
     "@dsh-android/plugin-account": "0.1.0",

@@ -14,8 +14,8 @@ The original authors retain their rights. This project is independently
 maintained and does not represent or imply endorsement by the upstream
 maintainers or DeepSeek. Names and marks belong to their respective owners.
 
-DeepSeek Harness 0.4.0-rc.2 — Copyright (c) 2026 DeepSeek (MIT).
-https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.0-rc.2
+DeepSeek Harness 0.4.1-alpha.1 — Copyright (c) 2026 DeepSeek (MIT).
+https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.1-alpha.1
 The Android JavaScript packages marked MIT remain under their original terms.
 dsh-llm-service-lite — Copyright (c) 2026 DeepSeek and snnh (MIT).
 For individual terms and attributions see THIRD_PARTY.md, the original

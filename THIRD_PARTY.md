@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | DSH-Android | [jackwener 和原贡献者](https://github.com/jackwener/DSH-Android/tree/41f35c61812f0c7e3669cdaecae41321d60bbd04) 的 Android 客户端及构建工具 | [Apache 2.0](LICENSE)，各包另有声明的按包处理 |
 | Android JavaScript 包 | [配置包和插件](js/packages/) 沿用原项目各自的 MIT 声明 | [MIT](app/src/main/assets/licenses/Android-plugins-MIT.txt) |
-| DeepSeek Harness | [上游候选版本](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.0-rc.2)，通过 npm 安装并在构建时应用补丁 | [MIT](app/src/main/assets/licenses/DeepSeek-Harness-MIT.txt) · [原始第三方说明](app/src/main/assets/licenses/DeepSeek-Harness-THIRD-PARTY.md) |
+| DeepSeek Harness | [上游实验版本](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.4.1-alpha.1)，通过 npm 安装并在构建时应用补丁 | [MIT](app/src/main/assets/licenses/DeepSeek-Harness-MIT.txt) · [原始第三方说明](app/src/main/assets/licenses/DeepSeek-Harness-THIRD-PARTY.md) |
 | dsh-llm-service-lite | [snnh](https://github.com/snnh/dsh-llm-service-lite)，第三方模型适配器 | [原始 MIT 许可及署名](js/packages/llm-service-lite/LICENSE) |
 | Node.js 24.24.0 | [Node.js](https://nodejs.org/) 及其依赖，构建参考 [Termux](https://github.com/termux/termux-packages) 与 [nodejs-mobile](https://github.com/nodejs-mobile/nodejs-mobile) | [Node 许可汇编](app/src/main/assets/licenses/Node.js.txt) |
 | 原生插件 | 终端与文件锁模块 | [node-pty](app/src/main/assets/licenses/node-pty.txt) · [node-addon-api](app/src/main/assets/licenses/node-addon-api.txt) · [node-addon-system](app/src/main/assets/licenses/node-addon-system.txt) |

@@ -1,12 +1,8 @@
 # Modified by the independent DSH project. See MODIFICATIONS.md.
 --- a/@deepseek-ai/dsh-bash-local/lib/index.js
 +++ b/@deepseek-ai/dsh-bash-local/lib/index.js
-@@ -82,7 +82,7 @@
- 	get program() {
- 		return {
- 			dialect: "bash",
+@@ -34,2 +34,2 @@
+-			dialect: "bash",
 -			executable: "bash"
++			dialect: "bash",
 +			executable: process.env.DSH_BASH_SHELL || (process.platform === "android" ? "/system/bin/sh" : "bash")
- 		};
- 	}
- 	/**

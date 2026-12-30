@@ -84,7 +84,7 @@ import kotlinx.coroutines.delay
  * Sign-in: Platform redirects to the engine's loopback callback (`http://127.0.0.1:<port>/oauth/callback`,
  * cleartext allowed only for loopback in network_security_config); the engine validates and
  * exchanges the code and answers with its completion page, which navigates to
- * `app.dsh.harness.stable://account/login?result=…` (as an `intent:` URL when the engine knows the package).
+ * `app.dsh.harness.experimental://account/login?result=…` (as an `intent:` URL when the engine knows the package).
  * That navigation is intercepted here and closes the screen; the attempt settling closes it too
  * (AccountRepository.apply). Back walks the page history, then pops the screen; closing cancels the attempt.
  *

@@ -12,8 +12,8 @@ import java.net.URI
 /**
  * The release manifest the in-app updater reads (`update.json`, format 1; written by
  * tools/make-update-manifest.py, docs/RELEASE.md). One per release: uploaded as a release asset
- * and committed as `update/latest.json`, so GitHub, raw.githubusercontent.com and jsDelivr all
- * serve the same file ([SOURCES]). Everything the updater trusts is checked again on the phone:
+ * and mirrored in update/experimental.json on the experimental branch.
+ * The updater checks
  * the APK's SHA-256 against [Apk.sha256], then its package, versionCode and signer against the
  * installed app (ApkCheck) — [signerSha256] only lets the app refuse early, before a download.
  */
@@ -41,21 +41,11 @@ data class UpdateManifest(
         const val FORMAT = 1L
         private const val REPO = io.github.jackwener.dsh.BuildConfig.RELEASE_REPO
 
-        /**
-         * Where `update.json` is fetched from, in order (first valid one wins, the next starts a few
-         * seconds after the previous: UpdateFetch.firstSuccess). The release asset is the source of
-         * truth; the repository copy covers networks where github.com is slow or blocked (the same
-         * jsDelivr CDNs the engine falls back to, js/packages/plugin-extensions/fetch-sources.js).
-         */
+        // GitHub's /latest can select the stable release. This branch only tracks its own feed.
         val SOURCES: List<String> = if (REPO.isEmpty()) emptyList() else listOf(
-            "https://github.com/$REPO/releases/latest/download/update.json",
-            "https://raw.githubusercontent.com/$REPO/main/update/latest.json",
-            "https://cdn.jsdelivr.net/gh/$REPO@main/update/latest.json",
-            "https://fastly.jsdelivr.net/gh/$REPO@main/update/latest.json",
-            "https://gcore.jsdelivr.net/gh/$REPO@main/update/latest.json",
-            "https://testingcf.jsdelivr.net/gh/$REPO@main/update/latest.json",
+            "https://raw.githubusercontent.com/$REPO/refs/heads/release/experimental/update/experimental.json",
         )
-        const val RELEASES_PAGE = "https://github.com/$REPO/releases/latest"
+        const val RELEASES_PAGE = "https://github.com/$REPO/releases?q=experimental-v"
 
         private val HEX64 = Regex("^[0-9a-f]{64}$")
         private val json = Json { ignoreUnknownKeys = true }
@@ -64,7 +54,7 @@ data class UpdateManifest(
         fun parse(text: String, packageName: String? = null): UpdateManifest {
             val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: throw Invalid("$", "not a JSON object")
             if (root.long("format") != FORMAT) throw Invalid("$.format", "must be $FORMAT")
-            root.str("packageName")?.let { if (packageName != null && it != packageName) throw Invalid("$.packageName", "is $it, not $packageName") }
+            if (packageName != null && root.str("packageName") != packageName) throw Invalid("$.packageName", "wrong or missing application ID")
             val code = root.long("versionCode")?.takeIf { it > 0 } ?: throw Invalid("$.versionCode", "must be a positive integer")
             val name = root.str("versionName")?.takeIf { it.isNotBlank() } ?: throw Invalid("$.versionName", "required")
             val minSdk = root.long("minSdk")?.takeIf { it in 1..1000 }?.toInt() ?: throw Invalid("$.minSdk", "must be an API level")
@@ -79,6 +69,12 @@ data class UpdateManifest(
             } ?: throw Invalid("$.apk.urls", "must be an array")
             if (urls.isEmpty()) throw Invalid("$.apk.urls", "must not be empty")
             val apkName = apk.str("name")?.takeIf { it.isNotBlank() } ?: "DSH-Android-$name.apk"
+            if (packageName == "app.dsh.harness.experimental") {
+                if (!name.matches(Regex("[0-9]+[.][0-9]+[.][0-9]+")) ||
+                    apkName != "DSH-Experimental-$name-arm64.apk" ||
+                    urls != listOf("https://github.com/$REPO/releases/download/experimental-v$name/$apkName")
+                ) throw Invalid("$.apk.urls", "wrong experimental release channel")
+            }
             val signer = hex64(root.str("signerSha256"), "$.signerSha256")
             val notes = when (val n = root["notes"]) {
                 null -> emptyMap()

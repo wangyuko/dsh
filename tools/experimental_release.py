@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DSH Stable offline key recovery test, unsigned candidate and signing checks."""
+"""DSH Experimental offline key recovery test, unsigned candidate and signing checks."""
 import argparse
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,10 +14,10 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "app.dsh.harness.stable"
-PIN = ROOT / "release/signer.sha256"
-ALIAS = "dsh-stable"
-FIRST_CODE = 32
+PACKAGE = "app.dsh.harness.experimental"
+PIN = ROOT / "release/experimental-signer.sha256"
+ALIAS = "dsh-experimental"
+FIRST_CODE = 33
 OLD = {
     "f25bc886ae2ca6a599eb25165da11a5e0e65981c71a506a3e39b5ba8f1fa87f0",
     "157471b8b2ede8e5f309a68a3e47ac2616846b372a9aa7c7a6586dd0917b494d",
@@ -43,11 +43,15 @@ def pin(path=PIN):
     require(path.is_file(), "No public certificate pin")
     value = path.read_text().strip()
     require(re.fullmatch("[a-f0-9]{64}", value) and value not in OLD and len(set(value)) > 1,
-            "Enroll the stable public certificate after testing the offline backup")
+            "Enroll the experimental public certificate after testing the offline backup")
+    require(value != (ROOT / "release/signer.sha256").read_text().strip(),
+            "Stable and experimental signers must be different")
     return value
 
 
 def sdk():
+    if os.environ.get("PREFIX") == "/data/data/com.termux/files/usr":
+        return Path(os.environ["PREFIX"]) / "bin"
     home = os.environ.get("ANDROID_HOME")
     require(home, "Set ANDROID_HOME to the official Android SDK")
     return Path(home).resolve() / "build-tools/37.0.0"
@@ -64,11 +68,11 @@ class Version:
 
     @property
     def tag(self):
-        return "stable-v" + self.name
+        return "experimental-v" + self.name
 
     @property
     def asset(self):
-        return f"DSH-Stable-{self.name}-arm64.apk"
+        return f"DSH-Experimental-{self.name}-arm64.apk"
 
 
 def project_version():
@@ -114,7 +118,7 @@ def signed(path, expected, previous=None):
 
 def check_package(path):
     require(apk_version(path) == project_version(), "APK does not match this checkout")
-    subprocess.run(["bash", ROOT / "tools/check-stable.sh", path.resolve()], check=True)
+    subprocess.run(["bash", ROOT / "tools/check-experimental.sh", path.resolve()], check=True)
 
 
 def candidate(path):
@@ -171,7 +175,7 @@ def recovery(key, backup):
         actual = signer(primary)
         require(actual == signer(restored) and actual not in OLD, "Restored signing identity mismatch")
         if PIN.read_text().strip() != "UNCONFIGURED":
-            require(actual == pin(), "Changing the stable signer is prohibited")
+            require(actual == pin(), "Changing the experimental signer is prohibited")
         print("Verified public certificate SHA-256")
         print(actual)
         return actual
@@ -182,9 +186,9 @@ def verified_copy(directory, source, expected, digest):
     receipt = (directory / "approval.txt").read_text().splitlines()
     require(len(receipt) == 4 and receipt[0] == expected and receipt[1].isdigit()
             and FIRST_CODE - 1 <= int(receipt[1]) < project_version().code and receipt[2].isdigit()
-            and receipt[3] == digest, "Use the prepared main candidate")
+            and receipt[3] == digest, "Use the prepared experimental candidate")
     require((directory / "candidate.commit").read_text().strip() ==
-            output("git", "-C", ROOT, "rev-parse", "HEAD"), "Use the tested main checkout")
+            output("git", "-C", ROOT, "rev-parse", "HEAD"), "Use the tested experimental checkout")
     require(not output("git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"),
             "Use a clean checkout")
     require((directory / "candidate.sha256").read_text().strip() == digest + "  candidate.apk",

@@ -4,9 +4,32 @@
 
 **先保留已安装的 0.3.11。** 旧预览签名的私钥已经丢失，新包将独立安装。新身份无法自动取得旧应用的聊天、配置或 Android Keystore 凭据。不要卸载或清除数据。
 
+## 已有 stable.p12 时升级旧助手
+
+在 f42c2a8 遇到 os.link 报错时，保留原密钥和所有现存备份。无需重新生成密钥。下面的命令只从官方仓库取出工具副本，不合并分支，不改写原脚本。已签出的版本不符合下列摘要时请停止并核实版本。
+
+```sh
+umask 077
+store="$HOME/.dsh-signing"
+channel=stable
+repo="$HOME/dsh-owner"
+helper=$(mktemp "$HOME/dsh-owner-fixed.XXXXXXXX") &&
+git -C "$repo" fetch https://github.com/wangyuko/dsh.git refs/heads/tools/termux-owner &&
+git -C "$repo" show FETCH_HEAD:tools/termux_owner.py > "$helper" &&
+printf '%s  %s\n' '403348412ffb7836391a4800fafd4adbd7d14af09c756d5ae75fe60ec82779af' "$helper" | sha256sum -c - &&
+printf 'Verified helper %s\n' "$helper"
+```
+
+仅在出现 OK 和 Verified helper 后，在同一终端继续。重新打开终端后须重新指定并核对 helper 文件。
+
+- 若已有用 age -p 直接加密的备份，保留它并直接按下文验证离线副本。不要覆盖或重复创建。原文件名可以不同。
+- 若还没有任何备份，运行 `python3 -I "$helper" backup stable`。新文件只会写入 `~/.dsh-signing/stable.age`，口令仅按本机提示输入。请勿留空或复用已披露的口令。
+- 从独立介质实际取回的备份请存入私有目录，建议文件名为 stable-returned.age。若已有此文件，使用未占用的新名字并相应更新 returned 变量。恢复成功后独立核对公开证书指纹。切勿上传任何密钥、口令、备份或终端截图。
+- 备份与签名输出现在均以 0600 权限排他创建，写入后同步并回读核对 SHA-256。发生可捕获异常或 Ctrl+C 时只清理本次创建且文件身份仍一致的输出。突然断电或被系统强制终止可能留下不完整文件。不要仅凭文件存在就认定成功，请保留原件并单独验证。不要在操作中切换目录、替换文件或同时运行多个助手。
+
 ## 只需先准备一个渠道
 
-建议先完成 stable，稍后单独为 experimental 重复。已存在的密钥不要覆盖。如果曾在聊天或其他地方暴露过口令，停用该口令。若尚未发行且用泄露口令建了密钥，先把它移出使用位置、单独保管，再用未披露的随机长口令创建新密钥。若已有发行历史，必须先核对历史证书，不能擅自换钥。
+建议先完成 stable，稍后单独为 experimental 重复。已存在的密钥不要覆盖。如果曾在聊天或其他地方暴露过口令，停用该口令。如不确定密钥库是否用过已披露的口令，请保留现有文件，在本地查明并妥善处理前暂停正式登记和签名。若已有发行历史，必须先核对历史证书，不能擅自换钥。
 
 从 [Termux 官方发行渠道](https://github.com/termux/termux-app#installation) 安装。关闭会话录制、键盘云同步和调试跟踪。确认手机时间正确。只在 Termux 私有 HOME 操作，不在共享存储、Git 仓库或云同步目录中保管密钥。
 
@@ -77,6 +100,9 @@ python3 -I "$helper" sign "$channel" "$returned" "$HOME/dsh-reviewed" "$HOME/pre
 签名时再次验证备份，确认渠道和输出文件名后才对已固定的副本签名。Android 端检查包名、ABI、递增版本收据、16 KB 对齐、v1/v2/v3 签名和签名前后完整载荷。只将输出的已签 APK 和公开摘要交给联网准备端。发布前由 publish 重新下载对应受测候选，与签名后包的载荷和历史版本比较，并要求人工确认。手机助手不会联网核验 GitHub 权限或鉴别伪造的本地收据，独立核对和联网复验不可省略。
 
 ## 验证范围
+
+- 静态核对 Termux 官方 aarch64 Python 3.14.11 的 pyconfig.h、libpython 和 termios 模块。该构建关闭了 HAVE_LINK，保留 O_CREAT、O_EXCL、fsync、fstat、lstat、getuid、geteuid 与终端回显控制。新助手移除了硬链接依赖，使用流式 SHA-256。无法验证文件属主、私有权限或密码回显控制时会停止。
+- 在 Linux 上显式移除 os.link、os.getuid 和 hashlib.file_digest 后，完成两个渠道的交互式合成测试及直接 age -p 备份恢复。tools/test_termux_output.py 另测权限、软链接、重复写入、损坏、同步失败、中断和同名文件替换。
 
 - 核对 Termux 官方 aarch64 软件包清单和 .deb 内容，aapt 16.0.0.4-4 提供 zipalign 并支持 -P 16。aapt2 单独安装。apksigner 37.0.0 的 JAR 与 Google Build Tools 37.0.0 文件一致，SHA-256 为 2defad215d7ff52968a409cde528cdaef7918b115e276b8e3378ca7a178e4180。若镜像版本不同，先核对实际来源、功能和版本。
 - Linux 上通过交互式伪终端运行 tools/test_termux_owner.py。测试只在临时目录生成两套两天有效的虚拟密钥，使用独立的 org.example.testfixture 应用身份。仅使用合成 APK，模拟备份、损坏、拒绝覆盖、证书请求、错误凭据元数据、签名和验签。运行测试需 Linux、Python 3.11+、pexpect、age、OpenSSL、JDK 21、ANDROID_HOME 下的 Android 37.2 平台，且 PATH 中含 Build Tools 37.0.0 和 JDK 工具。

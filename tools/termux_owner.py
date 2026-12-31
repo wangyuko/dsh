@@ -9,8 +9,12 @@ import shutil
 import subprocess as sp
 import sys
 import tempfile
-import termios
 import zipfile
+
+try:
+    import termios
+except ImportError:
+    sys.exit("Private terminal controls unavailable. Install the official Termux Python package.")
 
 HOME = Path.home().resolve()
 STORE = HOME / ".dsh-signing"
@@ -27,9 +31,17 @@ def require(ok, why):
         raise SystemExit(why)
 
 
+def digest(stream):
+    # Some mobile Python builds omit hashlib.file_digest.
+    h = hashlib.sha256()
+    for block in iter(lambda: stream.read(256 * 1024), b""):
+        h.update(block)
+    return h
+
+
 def sha(path):
     with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+        return digest(f).hexdigest()
 
 
 def capture(*cmd):
@@ -40,18 +52,59 @@ def interactive(*args, **kwargs):
     # Keep fallback password readers quiet even if the JVM cannot identify its Console.
     previous = termios.tcgetattr(sys.stdin)
     quiet = previous.copy()
-    quiet[3] &= ~termios.ECHO
+    quiet[3] &= ~(termios.ECHO | getattr(termios, "ECHONL", 0))
     try:
         termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, quiet)
+        require(not termios.tcgetattr(sys.stdin)[3] & termios.ECHO, "Terminal echo is still enabled")
         sp.run(*args, **kwargs)
     finally:
         termios.tcsetattr(sys.stdin, termios.TCSAFLUSH, previous)
 
 
 def private(path):
+    uid = getattr(os, "getuid", None) or getattr(os, "geteuid", None)
+    require(callable(uid), "Cannot verify file ownership on this Python build")
     require(not path.is_symlink() and path.resolve(strict=True).is_relative_to(HOME)
-            and path.stat().st_uid == os.getuid() and not path.stat().st_mode & 0o077,
+            and path.stat().st_uid == uid() and not path.stat().st_mode & 0o077,
             "Use private, owner-only files and directories under HOME")
+
+
+def available(target):
+    require(not target.is_symlink() and not target.exists(),
+            "Output already exists. Keep it and verify its integrity before proceeding.")
+
+
+def save_new(source, target):
+    """Exclusive creation on private storage, including Android builds without hard links."""
+    private(target.parent)
+    require(source.is_file() and source.stat().st_size > 0, "Empty or missing output")
+    expected = sha(source)
+    # Exclusive creation is the actual no-clobber guard. It also rejects dangling symlinks.
+    fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+    try:
+        opened = os.fstat(fd)
+        try:
+            require(opened.st_mode & 0o777 == 0o600, "Cannot create a private output file")
+            with os.fdopen(fd, "r+b", closefd=False) as out:
+                with source.open("rb") as src:
+                    shutil.copyfileobj(src, out, length=256 * 1024)
+                out.flush()
+                os.fsync(fd)
+                out.seek(0)
+                require(digest(out).hexdigest() == expected, "Output checksum mismatch")
+            require(os.path.samestat(opened, target.lstat()), "Output path changed")
+        except BaseException:
+            # Keep the descriptor open so the inode cannot be recycled before this check.
+            # Never delete a pre-existing name, replacement, or unexpected symlink.
+            try:
+                if os.path.samestat(opened, target.lstat()):
+                    target.unlink()
+            except FileNotFoundError:
+                pass
+            raise
+    finally:
+        os.close(fd)
+    return expected
 
 
 def fingerprint(key, channel, tmp):
@@ -73,10 +126,12 @@ def fingerprint(key, channel, tmp):
 
 def backup(key, channel, tmp):
     target = STORE / (channel + ".age")
-    require(not target.exists(), "Keep the existing backup. Never overwrite it.")
+    available(target)
     encrypted = tmp / "encrypted"
     interactive(["age", "-p", "-o", encrypted, key], check=True)
-    os.link(encrypted, target)
+    with encrypted.open("rb") as f:
+        require(f.read(22) == b"age-encryption.org/v1\n", "Unexpected encrypted backup format")
+    save_new(encrypted, target)
     print("Encrypted backup ready. Keep an independent offline copy before recovery.")
 
 
@@ -100,11 +155,12 @@ def recover(key, channel, archive, tmp):
             value = previous.read_text().strip()
             require(re.fullmatch("[a-f0-9]{64}", value) and ((name == channel) == (value == cert)),
                     "Changed signer or another channel already uses this signer")
-    print("Recovered public certificate SHA-256", channel, cert)
     record = STORE / (channel + ".sha256")
     if not record.exists():
-        with record.open("x") as f:
-            f.write(cert + "\n")
+        check_file = tmp / "fingerprint"
+        check_file.write_text(cert + "\n")
+        save_new(check_file, record)
+    print("Recovered public certificate SHA-256", channel, cert)
     return cert
 
 
@@ -140,7 +196,7 @@ def payload(path, unsigned):
                 require(not unsigned or i.filename == "META-INF/MANIFEST.MF", "Signing metadata on input")
                 continue
             with z.open(i) as f:
-                result[i.filename] = (i.compress_type, hashlib.file_digest(f, "sha256").digest())
+                result[i.filename] = (i.compress_type, digest(f).digest())
         return result
 
 
@@ -183,8 +239,8 @@ def sign(args, key, tmp):
     source, expected, version, original = prepare(args, tmp)
     channel = args.channel
     name = f"DSH-{channel.capitalize()}-{version[1]}-arm64.apk"
-    target = args.prepared / name
-    require(not target.exists(), "Output already exists")
+    target = args.prepared.resolve(strict=True) / name
+    available(target)
     require(recover(key, channel, args.archive, tmp) == expected, "Certificate differs from reviewed public pin")
     print(name, version[0], args.commit, args.run, args.sha256)
     require(input("Confirm the reviewed APK by typing its exact output name: ") == name, "Cancelled")
@@ -194,12 +250,8 @@ def sign(args, key, tmp):
             "--v4-signing-enabled", "false", "--out", output, source], check=True)
     inspect(output, channel, version)
     require(signer(output) == expected and payload(output, False) == original, "Signed output mismatch")
-    with tempfile.TemporaryDirectory(dir=args.prepared) as private_dir:
-        ready = Path(private_dir) / name
-        shutil.copyfile(output, ready)
-        require(sha(ready) == sha(output), "Copy failed")
-        os.link(ready, target)
-    print("Signed APK SHA-256", sha(target), name)
+    checksum = save_new(output, target)
+    print("Signed APK SHA-256", checksum, name)
 
 
 def main():
@@ -221,6 +273,8 @@ def main():
             "Private interactive terminal required")
     require(not any(os.environ.get(k) for k in ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "AGE_PASSPHRASE", "PYTHONINSPECT")),
             "Use a clean interactive environment")
+    require(callable(getattr(os, "fsync", None)) and callable(getattr(os, "fstat", None)),
+            "Cannot safely save files on this Python build")
     os.umask(0o077)
     private(STORE)
     require(not any((p / ".git").exists() for p in [STORE, *STORE.parents]), "Move keys outside Git")
@@ -240,5 +294,8 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, sp.SubprocessError, ValueError, zipfile.BadZipFile, EOFError, KeyboardInterrupt):
+    except FileExistsError:
+        sys.exit("Output already exists. No files were replaced.")
+    except (OSError, termios.error, sp.SubprocessError, ValueError, zipfile.BadZipFile, EOFError,
+            AttributeError, NotImplementedError, KeyboardInterrupt):
         sys.exit("Stopped. Verify local files, terminal tools and credentials privately.")

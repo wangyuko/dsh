@@ -29,7 +29,14 @@ with tempfile.TemporaryDirectory() as directory:
     script = home / "owner.py"
     # Never use a DSH application ID or production key in this test.
     source = Path(__file__).with_name("termux_owner.py").read_text()
-    script.write_text(source.replace("app.dsh.harness.", "org.example.testfixture."))
+    # Force the same missing API observed on the user's phone, plus the fallback UID/digest paths.
+    mobile = """import os, hashlib
+for module, name in [(os, 'link'), (os, 'getuid'), (hashlib, 'file_digest')]:
+    if hasattr(module, name):
+        delattr(module, name)
+assert not hasattr(os, 'link')
+"""
+    script.write_text(mobile + source.replace("app.dsh.harness.", "org.example.testfixture."))
     env = dict(HOME=str(home), PATH=os.environ["PATH"], LANG="C.UTF-8", TERM="xterm")
     for key in ("JAVA_HOME", "ANDROID_HOME"):
         env[key] = os.environ[key]
@@ -38,23 +45,26 @@ with tempfile.TemporaryDirectory() as directory:
         return subprocess.check_output(args, env=env if data is None else {**env, **data}, cwd=project,
                                        stderr=subprocess.PIPE, **kwargs)
 
-    def invoke(*args, expected=True):
-        proc = pexpect.spawn("python3", ["-I", str(script), *map(str, args)], cwd=str(home),
+    def invoke(*args, expected=True, direct=False):
+        cmd = ["age", "-p", "-o", str(args[0]), str(args[1])] if direct else ["python3", "-I", str(script), *map(str, args)]
+        proc = pexpect.spawn(cmd[0], cmd[1:], cwd=str(home),
                              env=env, encoding="utf-8", timeout=90, echo=True)
         seen = []
         for i in range(18):
             result = proc.expect([r"(?i)(?:enter|confirm|repeat).*?passphrase[^:\r\n]*:", r"(?i)password[^:\r\n]*:",
                                   "type RESTORED:", "exact output name:", pexpect.EOF, pexpect.TIMEOUT])
-            require(password not in proc.before and phrase not in proc.before, "Secret echoed")
+            printed = proc.before + (proc.after if isinstance(proc.after, str) else "")
+            require(password not in printed and phrase not in printed, "Secret echoed")
+            require("Traceback" not in printed, "Unhandled exception")
             seen.append(result)
             if result == 4:
                 break
             if result == 5:
                 proc.close(force=True)
                 raise SystemExit("Unexpected prompt, operation " + str(args[0]) + " " + str(seen))
-            proc.sendline([phrase, password, "RESTORED", "DSH-" + args[1].capitalize() + "-0.0.1-arm64.apk"][result])
+            proc.sendline([phrase, password, "RESTORED", "DSH-" + str(args[1]).capitalize() + "-0.0.1-arm64.apk"][result])
         proc.close()
-        require((proc.exitstatus == 0) == expected, "Unexpected status, operation " + args[0] + " " + str(seen))
+        require((proc.exitstatus == 0) == expected, "Unexpected status, operation " + str(args[0]) + " " + str(seen))
 
     for channel, code in (("stable", 32), ("experimental", 33)):
         key = keydir / (channel + ".p12")
@@ -64,8 +74,15 @@ with tempfile.TemporaryDirectory() as directory:
             "-keysize", "2048", "-validity", "2", "-dname", "CN=Disposable owner test", "-storetype", "PKCS12",
             "-storepass:env", "SYNTHETIC", data={"SYNTHETIC": password})
         key.chmod(0o600)
-        invoke("backup", channel)
+        primary = key.read_bytes()
+        key.chmod(0o644)
         invoke("backup", channel, expected=False)
+        key.chmod(0o600)
+        invoke("backup", channel)
+        saved = archive.read_bytes()
+        require(archive.stat().st_mode & 0o777 == 0o600, "Backup mode")
+        invoke("backup", channel, expected=False)
+        require(archive.read_bytes() == saved and primary == key.read_bytes(), "Overwrite on retry")
         invoke("recover", channel, archive, expected=False)
         shutil.copy2(archive, copy)
         broken = keydir / "damaged"
@@ -73,6 +90,14 @@ with tempfile.TemporaryDirectory() as directory:
         broken.write_bytes(broken.read_bytes()[:-1])
         invoke("recover", channel, broken, expected=False)
         invoke("recover", channel, copy)
+        if channel == "stable":
+            legacy = keydir / "manual-backup.age"
+            invoke(legacy, key, direct=True)
+            legacy.chmod(0o600)
+            manual = legacy.read_bytes()
+            invoke("recover", channel, legacy)
+            require(legacy.read_bytes() == manual, "Manual backup changed")
+            print("Manual age -p backup recovery OK", flush=True)
         cert = (keydir / (channel + ".sha256")).read_text().strip()
         require(cert == hashlib.sha256(run("keytool", "-exportcert", "-alias", "dsh-" + channel,
                                         "-keystore", key, "-storepass:env", "SYNTHETIC",
@@ -115,5 +140,10 @@ with tempfile.TemporaryDirectory() as directory:
         (work / "approval.txt").write_text(receipt)
         invoke(*args, digest)
         signed = work / ("DSH-" + channel.capitalize() + "-0.0.1-arm64.apk")
+        signed_bytes = signed.read_bytes()
+        invoke(*args, digest, expected=False)
+        require(signed.read_bytes() == signed_bytes and signed.stat().st_mode & 0o777 == 0o600, "Signed output changed")
+        require(archive.read_bytes() == saved and key.read_bytes() == primary, "Key or backup changed")
+        require(not any(f.is_dir() for f in keydir.iterdir()), "Temporary signing directory leaked")
         require(cert in run("apksigner", "verify", "--print-certs", signed).decode(), "Signed by wrong identity")
         print(channel, "wrong hash refused, synthetic candidate signed and verified", flush=True)

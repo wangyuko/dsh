@@ -1,6 +1,13 @@
 <!-- Modified by the independent DSH project. See MODIFICATIONS.md. -->
 # DSH
 
+> [!CAUTION]
+> **⚠️ 重要安全提示：当前下载的独立预览版仅供测试！**
+>
+> - **这不是旧版的覆盖升级，而是一个全新的独立 APP。** 安装预览版时，旧版应用及其数据保持不变，可与旧版并存。
+> - **新 APP 无法同步或自动迁移旧版本的数据**，包括历史会话、设置、账号配置等。
+> - **请勿卸载旧版或清除旧版数据。** 请提前备份重要资料，不要将测试版用于生产环境或唯一存储重要数据。
+
 [0.3.12 独立预览版说明](docs/PREVIEW-0.3.12.md) · [安全复审](docs/SECURITY-REVIEW-0.3.12.md)。预览包使用 app.dsh.harness.preview0312，可与旧版并存。下面的应用 ID 为正式构建默认值。
 
 DSH Harness 是一款独立维护的 Android 智能助手。它在手机上运行 DeepSeek Harness，可在用户授权后整理文件、操作应用、调用工具，也能通过 SSH 连接远程工作区。
